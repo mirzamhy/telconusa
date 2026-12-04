@@ -1,10 +1,20 @@
+import json
 from datetime import date, datetime
 from sqlalchemy.orm import Session
 from shared.auth import hash_password
 from app.database import SessionLocal
 from app.models import (
-    Campaign, CatalogProduct, CoverageArea, Customer,
-    CustomerInstallAddress, Order, Subscription, TechnicianRating, Ticket, WorkOrder,
+    Campaign,
+    CatalogProduct,
+    CoverageArea,
+    Customer,
+    CustomerInstallAddress,
+    IdCounter,
+    Order,
+    SiteProfile,
+    Subscription,
+    TechnicianRating,
+    Ticket,
 )
 
 
@@ -24,7 +34,7 @@ def seed_crm() -> None:
             if not db.query(CoverageArea).filter_by(postal_code=postal_code).first():
                 db.add(CoverageArea(city_code=city_code, city_name=city_name, district=district, postal_code=postal_code))
 
-        # 2. 10 SKU Katalog Produk (Sesuai Blueprint)
+        # 2. 10 SKU Katalog Produk
         products = [
             ("MOB-PRE-10", "Paket Data 5G 10 GB (30 Hari)", "PREPAID", 50000, "ONE_TIME", "Kuota 5G ultra cepat 10 GB aktif 30 hari di seluruh Nusantara.", "5G 10 GB"),
             ("MOB-PRE-50", "Paket Data 5G 50 GB (30 Hari)", "PREPAID", 150000, "ONE_TIME", "Kuota besar 50 GB tanpa batas kecepatan untuk streaming & kerja.", "5G 50 GB"),
@@ -44,7 +54,7 @@ def seed_crm() -> None:
                     billing_cycle=cycle, description=desc, speed_label=speed,
                 ))
 
-        # 3. Campaigns (Notulen PDF)
+        # 3. Campaigns
         if not db.query(Campaign).filter_by(campaign_code="CMP-2026-001").first():
             db.add(Campaign(
                 campaign_code="CMP-2026-001",
@@ -54,7 +64,7 @@ def seed_crm() -> None:
                 end_date=date(2026, 12, 31),
             ))
 
-        # 4. Demo Customer: Pak Andi (CUS-000456) + 2 pelanggan tambahan
+        # 4. Demo Customers
         pw = hash_password("telconusa123", salt="telconusa_seed_salt")
         customers = [
             ("CUS-000456", "Andi Pratama", "andi@gmail.com", "6281234560456", "3273011205880001", "INDIVIDUAL"),
@@ -73,7 +83,7 @@ def seed_crm() -> None:
                 db.flush()
             cust_map[code] = obj
 
-        # 5. Alamat Pemasangan Pak Andi (Bandung - Coblong)
+        # 5. Alamat Pemasangan Pak Andi
         addr = db.query(CustomerInstallAddress).filter_by(address_code="ADR-000001").first()
         if not addr:
             addr = CustomerInstallAddress(
@@ -90,7 +100,7 @@ def seed_crm() -> None:
             db.add(addr)
             db.flush()
 
-        # 6. Demo Order Utama Blueprint: ORD-2026-000123 (HOME-50 + Instalasi, Sales Budi EMP-0017)
+        # 6. Demo Order Utama: ORD-2026-000123
         order = db.query(Order).filter_by(order_no="ORD-2026-000123").first()
         if not order:
             order = Order(
@@ -109,57 +119,106 @@ def seed_crm() -> None:
             db.add(order)
             db.flush()
 
-        if not db.query(Subscription).filter_by(subscription_code="SUB-000001").first():
-            db.add(Subscription(
+        sub = db.query(Subscription).filter_by(subscription_code="SUB-000001").first()
+        if not sub:
+            sub = Subscription(
                 subscription_code="SUB-000001",
                 order_id=order.id,
                 customer_id=cust_map["CUS-000456"].id,
                 install_address_id=addr.id,
                 sku="HOME-50",
                 monthly_price=400000,
+                recipient_name="Andi Pratama",
+                recipient_whatsapp="6281234560456",
+                recipient_email="andi@gmail.com",
                 status="ACTIVE",
                 activated_at=datetime(2026, 11, 18, 14, 0, 0),
-            ))
+            )
+            db.add(sub)
+            db.flush()
 
-        wo = db.query(WorkOrder).filter_by(work_order_code="WO-000001").first()
-        if not wo:
-            wo = WorkOrder(
-                work_order_code="WO-000001",
-                order_id=order.id,
+        if not db.query(SiteProfile).filter_by(subscription_id=sub.id).first():
+            db.add(SiteProfile(
+                subscription_id=sub.id,
                 install_address_id=addr.id,
-                technician_employee_id="EMP-0042",
-                work_order_type="INSTALLATION",
-                installation_status="COMPLETED",
-                kit_id="KIT-2026-000001",
+                latitude=-6.8842100,
+                longitude=107.6138900,
                 ont_serial_number="SN-ONT-2026-000001",
-                cable_used_meters=28,
                 signal_dbm=-18.40,
                 speedtest_mbps=52.80,
                 site_condition_notes="ONT dipasang di ruang tamu, redaman optimal -18.4 dBm.",
-                scheduled_date=date(2026, 11, 18),
+                recorded_by="EMP-0042",
+                recorded_at="2026-11-18T14:00:00+07:00",
+            ))
+
+        tkt1 = db.query(Ticket).filter_by(ticket_code="TKT-000001").first()
+        if not tkt1:
+            tkt1 = Ticket(
+                ticket_code="TKT-000001",
+                customer_id=cust_map["CUS-000456"].id,
+                subscription_id=sub.id,
+                order_id=order.id,
+                install_address_id=addr.id,
+                type="INSTALLATION",
+                priority="P3",
+                subject="Instalasi TelcoHome Fiber 50 Mbps",
+                description="Instalasi baru untuk SUB-000001",
+                status="RESOLVED",
+                technician_employee_id="EMP-0042",
+                materials_status="RETURNED",
+                required_items_json=json.dumps([
+                    {"item_sku": "ONT-01", "qty": 1, "unit": "UNIT"},
+                    {"item_sku": "CBL-FO", "qty": 50, "unit": "METER"},
+                ]),
+                issued_items_json=json.dumps([
+                    {"item_sku": "ONT-01", "qty": 1, "unit": "UNIT"},
+                    {"item_sku": "CBL-FO", "qty": 50, "unit": "METER"},
+                ]),
+                items_reported=True,
+                photos_json=json.dumps(["uploads/TKT-000001/1.jpg"]),
+                resolution_notes="Terpasang dan teruji",
+                assigned_by="EMP-0010",
+                assigned_at=datetime(2026, 11, 18, 9, 0, 0),
+                resolved_at=datetime(2026, 11, 18, 14, 0, 0),
             )
-            db.add(wo)
+            db.add(tkt1)
             db.flush()
 
-        if not db.query(TechnicianRating).filter_by(work_order_id=wo.id).first():
+        if not db.query(TechnicianRating).filter_by(ticket_id=tkt1.id).first():
             db.add(TechnicianRating(
-                work_order_id=wo.id,
+                ticket_id=tkt1.id,
                 customer_id=cust_map["CUS-000456"].id,
                 technician_employee_id="EMP-0042",
                 rating_score=5,
                 rating_comment="Teknisi Rina sangat ramah, rapi, dan kecepatan langsung 52 Mbps!",
             ))
 
-        if not db.query(Ticket).filter_by(ticket_code="TKT-000001").first():
+        if not db.query(Ticket).filter_by(ticket_code="TKT-000002").first():
             db.add(Ticket(
-                ticket_code="TKT-000001",
-                customer_id=cust_map["CUS-000457"].id,
+                ticket_code="TKT-000002",
+                customer_id=cust_map["CUS-000456"].id,
+                subscription_id=sub.id,
+                install_address_id=addr.id,
+                type="COMPLAINT",
                 priority="P2",
                 subject="Modem ONT lampu LOS berkedip merah",
                 description="Koneksi internet rumah terputus sejak pukul 09.00 WIB.",
                 status="IN_PROGRESS",
-                assigned_technician_id="EMP-0042",
+                technician_employee_id="EMP-0042",
+                materials_status="NOT_REQUESTED",
             ))
+
+        # 7. Seed ID counters past seeded codes
+        counters = {
+            "CUS": 458,
+            "ADR": 1,
+            "ORD-2026": 123,
+            "SUB": 1,
+            "TKT": 2,
+        }
+        for key, val in counters.items():
+            if not db.query(IdCounter).filter_by(key=key).first():
+                db.add(IdCounter(key=key, value=val))
 
         db.commit()
         print("[crm-api] Seed completed successfully.")

@@ -18,34 +18,34 @@ Consumers are shown as `track:status` using the status each consumer declares in
 
 | Track | Type | Id | Status | Since | Consumers |
 | --- | --- | --- | --- | --- | --- |
-| crm | API | `GET /api/v1/catalog` | MOCKED | 2026-11-25 | - |
-| crm | API | `GET /api/v1/coverage` | MOCKED | 2026-11-25 | - |
-| crm | API | `GET /api/v1/dashboard/summary` | MOCKED | 2026-11-25 | - |
-| crm | API | `GET /api/v1/orders/{order_no}` | MOCKED | 2026-11-25 | finance:PLANNED |
-| crm | API | `GET /api/v1/portal/me` | MOCKED | 2026-11-25 | - |
-| crm | API | `GET /api/v1/subscriptions/{subscription_code}/site-profile` | MOCKED | 2026-11-25 | - |
-| crm | API | `GET /api/v1/technician/tickets` | MOCKED | 2026-11-25 | - |
-| crm | API | `GET /api/v1/technicians/available` | MOCKED | 2026-11-25 | - |
-| crm | API | `GET /api/v1/tickets` | MOCKED | 2026-11-25 | - |
-| crm | API | `GET /api/v1/tickets/{ticket_code}` | MOCKED | 2026-11-25 | - |
-| crm | API | `POST /api/v1/auth/login` | MOCKED | 2026-11-25 | - |
-| crm | API | `POST /api/v1/auth/register` | MOCKED | 2026-11-25 | - |
-| crm | API | `POST /api/v1/orders` | MOCKED | 2026-11-25 | - |
-| crm | API | `POST /api/v1/tickets` | MOCKED | 2026-11-25 | - |
-| crm | API | `POST /api/v1/tickets/{ticket_code}/assign` | MOCKED | 2026-11-25 | - |
-| crm | API | `POST /api/v1/tickets/{ticket_code}/items-report` | MOCKED | 2026-11-25 | - |
-| crm | API | `POST /api/v1/tickets/{ticket_code}/photos` | MOCKED | 2026-11-25 | - |
-| crm | API | `POST /api/v1/tickets/{ticket_code}/rating` | MOCKED | 2026-11-25 | - |
-| crm | API | `POST /api/v1/tickets/{ticket_code}/resolve` | MOCKED | 2026-11-25 | - |
-| crm | API | `POST /api/v1/tickets/{ticket_code}/start` | MOCKED | 2026-11-25 | - |
-| crm | Event | `invoice.requested` | MOCKED | 2026-11-25 | finance:PLANNED |
-| crm | Event | `referral.used` | MOCKED | 2026-11-25 | hrm:PLANNED |
-| crm | Event | `subscription.activated` | MOCKED | 2026-11-25 | finance:PLANNED |
-| crm | Event | `technician.rated` | MOCKED | 2026-11-25 | hrm:PLANNED |
-| crm | Event | `ticket.assigned` | MOCKED | 2026-11-25 | hrm:PLANNED, scm:PLANNED |
-| crm | Event | `ticket.created` | MOCKED | 2026-11-25 | scm:PLANNED |
-| crm | Event | `ticket.items_reported` | MOCKED | 2026-11-25 | scm:PLANNED |
-| crm | Event | `ticket.resolved` | MOCKED | 2026-11-25 | hrm:PLANNED |
+| crm | API | `GET /api/v1/catalog` | LIVE | 2026-12-04 | - |
+| crm | API | `GET /api/v1/coverage` | LIVE | 2026-12-04 | - |
+| crm | API | `GET /api/v1/dashboard/summary` | LIVE | 2026-12-04 | - |
+| crm | API | `GET /api/v1/orders/{order_no}` | LIVE | 2026-12-04 | finance:PLANNED |
+| crm | API | `GET /api/v1/portal/me` | LIVE | 2026-12-04 | - |
+| crm | API | `GET /api/v1/subscriptions/{subscription_code}/site-profile` | LIVE | 2026-12-04 | - |
+| crm | API | `GET /api/v1/technician/tickets` | LIVE | 2026-12-04 | - |
+| crm | API | `GET /api/v1/technicians/available` | LIVE | 2026-12-04 | - |
+| crm | API | `GET /api/v1/tickets` | LIVE | 2026-12-04 | - |
+| crm | API | `GET /api/v1/tickets/{ticket_code}` | LIVE | 2026-12-04 | - |
+| crm | API | `POST /api/v1/auth/login` | LIVE | 2026-12-04 | - |
+| crm | API | `POST /api/v1/auth/register` | LIVE | 2026-12-04 | - |
+| crm | API | `POST /api/v1/orders` | LIVE | 2026-12-04 | - |
+| crm | API | `POST /api/v1/tickets` | LIVE | 2026-12-04 | - |
+| crm | API | `POST /api/v1/tickets/{ticket_code}/assign` | LIVE | 2026-12-04 | - |
+| crm | API | `POST /api/v1/tickets/{ticket_code}/items-report` | LIVE | 2026-12-04 | - |
+| crm | API | `POST /api/v1/tickets/{ticket_code}/photos` | LIVE | 2026-12-04 | - |
+| crm | API | `POST /api/v1/tickets/{ticket_code}/rating` | LIVE | 2026-12-04 | - |
+| crm | API | `POST /api/v1/tickets/{ticket_code}/resolve` | LIVE | 2026-12-04 | - |
+| crm | API | `POST /api/v1/tickets/{ticket_code}/start` | LIVE | 2026-12-04 | - |
+| crm | Event | `invoice.requested` | LIVE | 2026-12-04 | finance:PLANNED |
+| crm | Event | `referral.used` | LIVE | 2026-12-04 | hrm:PLANNED |
+| crm | Event | `subscription.activated` | LIVE | 2026-12-04 | finance:PLANNED |
+| crm | Event | `technician.rated` | LIVE | 2026-12-04 | hrm:PLANNED |
+| crm | Event | `ticket.assigned` | LIVE | 2026-12-04 | hrm:PLANNED, scm:PLANNED |
+| crm | Event | `ticket.created` | LIVE | 2026-12-04 | scm:PLANNED |
+| crm | Event | `ticket.items_reported` | LIVE | 2026-12-04 | scm:PLANNED |
+| crm | Event | `ticket.resolved` | LIVE | 2026-12-04 | hrm:PLANNED |
 | finance | API | `GET /api/v1/customers/{customer_code}/invoices` | MOCKED | 2026-11-25 | crm:PLANNED |
 | finance | API | `GET /api/v1/dashboard/summary` | MOCKED | 2026-11-25 | - |
 | finance | API | `GET /api/v1/invoices` | MOCKED | 2026-11-25 | - |
@@ -80,7 +80,7 @@ Consumers are shown as `track:status` using the status each consumer declares in
 
 | Track | PLANNED | MOCKED | LIVE | CHANGING | DEPRECATED | Total |
 | --- | --- | --- | --- | --- | --- | --- |
-| crm | 0 | 28 | 0 | 0 | 0 | 28 |
+| crm | 0 | 0 | 28 | 0 | 0 | 28 |
 | finance | 0 | 10 | 0 | 0 | 0 | 10 |
 | hrm | 0 | 6 | 0 | 0 | 0 | 6 |
 | scm | 0 | 13 | 0 | 0 | 0 | 13 |

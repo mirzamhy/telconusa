@@ -3,19 +3,48 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CRM_API, CRM_STAFF_ROLES, SCM_API, buildEmployeeSsoUrl, clearAuth, getAuth } from "@/lib/auth";
+import { CRM_API, CRM_STAFF_ROLES, buildEmployeeSsoUrl, clearAuth, getAuth } from "@/lib/auth";
+
+interface ItemLineDraft {
+  item_sku: string;
+  used: string;
+  returned: string;
+  serial_numbers_installed: string;
+}
+
+interface ResolveFormDraft {
+  latitude: string;
+  longitude: string;
+  ont_serial_number: string;
+  signal_dbm: string;
+  speedtest_mbps: string;
+  site_condition_notes: string;
+  resolution_notes: string;
+}
+
+const EMPTY_RESOLVE_FORM: ResolveFormDraft = {
+  latitude: "",
+  longitude: "",
+  ont_serial_number: "",
+  signal_dbm: "",
+  speedtest_mbps: "",
+  site_condition_notes: "",
+  resolution_notes: "",
+};
 
 export default function TechnicianDashboardPage() {
   const router = useRouter();
   const [user, setUser] = useState<any>(null);
   const [token, setToken] = useState<string | null>(null);
-  const [wos, setWos] = useState<any[]>([]);
-  const [kitSpec, setKitSpec] = useState<any[]>([]);
-  const [formByWo, setFormByWo] = useState<Record<string, any>>({});
+  const [tickets, setTickets] = useState<any[]>([]);
+  const [itemsByTicket, setItemsByTicket] = useState<Record<string, ItemLineDraft[]>>({});
+  const [resolveByTicket, setResolveByTicket] = useState<Record<string, ResolveFormDraft>>({});
   const [msg, setMsg] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
 
   async function load(t: string) {
-    const res = await fetch(`${CRM_API}/api/v1/dashboard/summary`, {
+    setErr(null);
+    const res = await fetch(`${CRM_API}/api/v1/technician/tickets`, {
       headers: { Authorization: `Bearer ${t}` },
       cache: "no-store",
     });
@@ -25,13 +54,24 @@ export default function TechnicianDashboardPage() {
       return;
     }
     if (res.ok) {
-      const json = await res.json();
-      setWos(json.work_orders || []);
+      const list = await res.json();
+      setTickets(list);
+      setItemsByTicket((prev) => {
+        const next = { ...prev };
+        for (const tkt of list) {
+          if (!next[tkt.ticket_code]) {
+            const base = (tkt.issued_items?.length ? tkt.issued_items : tkt.required_items) || [];
+            next[tkt.ticket_code] = base.map((it: any) => ({
+              item_sku: it.item_sku,
+              used: "",
+              returned: "",
+              serial_numbers_installed: "",
+            }));
+          }
+        }
+        return next;
+      });
     }
-    fetch(`${SCM_API}/api/v1/items/requirements?sku=HOME-50`, { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d) => d && setKitSpec(d.required_kit || []))
-      .catch(() => {});
   }
 
   useEffect(() => {
@@ -45,23 +85,99 @@ export default function TechnicianDashboardPage() {
     load(t);
   }, []);
 
-  async function completeWorkOrder(woId: string) {
+  async function startTicket(ticketCode: string) {
     if (!token) return;
-    const f = formByWo[woId] || {
-      ont_serial_number: "SN-ONT-2026-000002",
-      cable_used_meters: 30,
-      signal_dbm: -18.5,
-      speedtest_mbps: 53.2,
-      site_condition_notes: "Tiang ODP depan rumah, kabel terpasang rapi.",
-    };
-    const res = await fetch(`${CRM_API}/api/v1/work-orders/${woId}/complete`, {
+    setMsg(null);
+    setErr(null);
+    const res = await fetch(`${CRM_API}/api/v1/tickets/${ticketCode}/start`, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ installation_status: "COMPLETED", ...f }),
+      headers: { Authorization: `Bearer ${token}` },
     });
     if (res.ok) {
-      setMsg("Work order selesai! Data lokasi rumah tersimpan & rekonsiliasi sisa kabel dikirim ke SCM.");
+      setMsg(`Tiket ${ticketCode} dimulai (IN_PROGRESS).`);
       load(token);
+    } else {
+      const b = await res.json().catch(() => ({}));
+      setErr(b.detail?.message || b.detail || "Gagal memulai tiket");
+    }
+  }
+
+  async function uploadPhoto(ticketCode: string, file: File | null) {
+    if (!token || !file) return;
+    setMsg(null);
+    setErr(null);
+    const fd = new FormData();
+    fd.append("file", file);
+    const res = await fetch(`${CRM_API}/api/v1/tickets/${ticketCode}/photos`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: fd,
+    });
+    if (res.ok) {
+      const d = await res.json();
+      setMsg(`Foto bukti ${ticketCode} diunggah (total ${d.photo_count} foto).`);
+      load(token);
+    } else {
+      const b = await res.json().catch(() => ({}));
+      setErr(b.detail?.message || b.detail || "Gagal mengunggah foto");
+    }
+  }
+
+  async function reportItems(ticketCode: string) {
+    if (!token) return;
+    setMsg(null);
+    setErr(null);
+    const drafts = itemsByTicket[ticketCode] || [];
+    const lines = drafts
+      .filter((d) => d.item_sku.trim() !== "")
+      .map((d) => ({
+        item_sku: d.item_sku.trim(),
+        used: Number(d.used || 0),
+        returned: Number(d.returned || 0),
+        ...(d.serial_numbers_installed.trim()
+          ? { serial_numbers_installed: d.serial_numbers_installed.split(",").map((s) => s.trim()).filter(Boolean) }
+          : {}),
+      }));
+    const res = await fetch(`${CRM_API}/api/v1/tickets/${ticketCode}/items-report`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ lines }),
+    });
+    if (res.ok) {
+      setMsg(`Laporan barang ${ticketCode} terkirim ke SCM.`);
+      load(token);
+    } else {
+      const b = await res.json().catch(() => ({}));
+      setErr(b.detail?.message || b.detail || "Gagal mengirim laporan barang");
+    }
+  }
+
+  async function resolveTicket(ticketCode: string) {
+    if (!token) return;
+    setMsg(null);
+    setErr(null);
+    const f = resolveByTicket[ticketCode] || EMPTY_RESOLVE_FORM;
+    const res = await fetch(`${CRM_API}/api/v1/tickets/${ticketCode}/resolve`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({
+        site_profile: {
+          latitude: Number(f.latitude),
+          longitude: Number(f.longitude),
+          ont_serial_number: f.ont_serial_number.trim(),
+          signal_dbm: Number(f.signal_dbm),
+          speedtest_mbps: Number(f.speedtest_mbps),
+          site_condition_notes: f.site_condition_notes.trim(),
+        },
+        resolution_notes: f.resolution_notes.trim() || undefined,
+      }),
+    });
+    if (res.ok) {
+      setMsg(`Tiket ${ticketCode} selesai (RESOLVED)! Profil lokasi tersimpan & langganan aktif.`);
+      load(token);
+    } else {
+      const b = await res.json().catch(() => ({}));
+      setErr(b.detail?.message || b.detail || "Gagal menyelesaikan tiket");
     }
   }
 
@@ -74,7 +190,7 @@ export default function TechnicianDashboardPage() {
               <img src="/brand/logos/telconusa-orbit-dark.svg" alt="TelcoNusa" className="h-8 w-auto" />
             </Link>
             <span className="px-2.5 py-0.5 rounded-lg bg-[#E11D2E] text-[11px] font-bold">
-              CRM Internal Portal · :3001 · FIELD TECHNICIAN DISPATCH
+              CRM Internal Portal · :3001 · FIELD TECHNICIAN
             </span>
           </div>
           <div className="flex items-center gap-3 text-xs">
@@ -91,55 +207,166 @@ export default function TechnicianDashboardPage() {
 
       <main className="max-w-6xl mx-auto p-6 space-y-6">
         {msg && <div className="rounded-xl bg-emerald-950 border border-emerald-700 p-4 text-xs text-emerald-200">{msg}</div>}
+        {err && <div className="rounded-xl bg-rose-950 border border-rose-700 p-4 text-xs text-rose-200">{err}</div>}
 
-        <div className="rounded-2xl bg-slate-800/80 border border-slate-700 p-5">
-          <div className="font-display font-bold text-sm text-[#FF6B7A] mb-2">
-            Checklist Paket Material &amp; Spesifikasi dari SCM (Per Instalasi Rumah)
+        {tickets.length === 0 && (
+          <div className="rounded-2xl bg-slate-800/70 border border-slate-700 p-8 text-center text-sm text-slate-400">
+            Belum ada tiket yang ditugaskan kepada Anda.
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {kitSpec.map((item) => (
-              <div key={item.item_sku} className="rounded-xl bg-slate-900 border border-slate-700 p-3 text-xs">
-                <div className="font-bold text-white">{item.item_sku} · {item.name} ({item.qty} {item.unit})</div>
-                <div className="text-slate-400 mt-1">{item.specification}</div>
-              </div>
-            ))}
-          </div>
-        </div>
+        )}
 
-        <div className="space-y-4">
-          {wos.map((w) => {
-            const f = formByWo[w.id] || {
-              ont_serial_number: w.ont_serial_number || "SN-ONT-2026-000002",
-              cable_used_meters: w.cable_used_meters || 30,
-              signal_dbm: w.signal_dbm || -18.5,
-              speedtest_mbps: w.speedtest_mbps || 53.0,
-              site_condition_notes: w.site_condition_notes || "Kondisi instalasi aman.",
-            };
+        <div className="space-y-5">
+          {tickets.map((t) => {
+            const rf = resolveByTicket[t.ticket_code] || EMPTY_RESOLVE_FORM;
+            const lines = itemsByTicket[t.ticket_code] || [];
+            const returnPending = t.materials_status === "ISSUED" && !t.items_reported;
+
             return (
-              <div key={w.id} className="rounded-2xl bg-white text-slate-900 p-6 shadow-md space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
+              <div key={t.ticket_code} className="rounded-2xl bg-white text-slate-900 p-6 shadow-md space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <div className="font-mono-num font-extrabold text-base">{w.work_order_code} — {w.customer_name} ({w.sku})</div>
-                    <div className="text-xs text-slate-600 mt-0.5">📍 {w.install_address} ({w.city_code})</div>
+                    <div className="font-mono-num font-extrabold text-base">
+                      {t.ticket_code} · {t.type} — {t.recipient_name}
+                    </div>
+                    <div className="text-xs text-slate-600 mt-0.5">
+                      {t.install_address?.address} ({t.install_address?.city_code}, {t.install_address?.postal_code})
+                    </div>
                   </div>
-                  <span className={`px-3 py-1 rounded-full text-xs font-bold ${w.installation_status === "COMPLETED" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>
-                    {w.installation_status}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">
+                      Material: {t.materials_status}
+                    </span>
+                    {returnPending && (
+                      <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800">
+                        Return Pending
+                      </span>
+                    )}
+                    <span className={`px-3 py-1 rounded-full text-xs font-bold ${
+                      t.status === "RESOLVED" || t.status === "CLOSED" ? "bg-emerald-100 text-emerald-800" : "bg-rose-100 text-[#BE123C]"
+                    }`}>
+                      {t.status}
+                    </span>
+                  </div>
                 </div>
 
-                {w.installation_status !== "COMPLETED" ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-5 gap-3 pt-3 border-t border-slate-100">
-                    <input value={f.ont_serial_number} onChange={(e) => setFormByWo({ ...formByWo, [w.id]: { ...f, ont_serial_number: e.target.value } })} placeholder="SN ONT" className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono-num" />
-                    <input type="number" value={f.cable_used_meters} onChange={(e) => setFormByWo({ ...formByWo, [w.id]: { ...f, cable_used_meters: Number(e.target.value) } })} placeholder="Kabel (m)" className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono-num" />
-                    <input type="number" step="0.1" value={f.speedtest_mbps} onChange={(e) => setFormByWo({ ...formByWo, [w.id]: { ...f, speedtest_mbps: Number(e.target.value) } })} placeholder="Speed Mbps" className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-mono-num" />
-                    <input value={f.site_condition_notes} onChange={(e) => setFormByWo({ ...formByWo, [w.id]: { ...f, site_condition_notes: e.target.value } })} placeholder="Kondisi Rumah..." className="rounded-lg border border-slate-300 px-3 py-2 text-xs" />
-                    <button onClick={() => completeWorkOrder(w.id)} className="rounded-lg bg-[#E11D2E] hover:bg-[#BE123C] text-white text-xs font-bold py-2 cursor-pointer">
-                      ✓ Selesaikan &amp; Retur Sisa
-                    </button>
+                {/* Required & Issued items */}
+                {(t.required_items?.length > 0 || t.issued_items?.length > 0) && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-slate-50 rounded-xl p-3">
+                    <div>
+                      <div className="font-bold text-slate-700 mb-1">Barang Dibutuhkan:</div>
+                      {(t.required_items || []).map((i: any) => (
+                        <div key={i.item_sku} className="font-mono-num">{i.item_sku} · {i.qty} {i.unit}</div>
+                      ))}
+                    </div>
+                    <div>
+                      <div className="font-bold text-slate-700 mb-1">Barang Dikeluarkan SCM:</div>
+                      {(t.issued_items || []).length === 0 ? (
+                        <div className="text-slate-400">Belum dikeluarkan</div>
+                      ) : (
+                        t.issued_items.map((i: any) => (
+                          <div key={i.item_sku} className="font-mono-num">{i.item_sku} · {i.qty} {i.unit}</div>
+                        ))
+                      )}
+                    </div>
                   </div>
-                ) : (
-                  <div className="text-xs text-slate-600 bg-slate-50 rounded-xl p-3 font-mono-num">
-                    SN: {w.ont_serial_number} · Kabel Terpakai: {w.cable_used_meters}m · Speedtest: {w.speedtest_mbps} Mbps · Catatan: {w.site_condition_notes}
+                )}
+
+                {(t.status === "ASSIGNED" || t.status === "REOPENED") && (
+                  <button
+                    onClick={() => startTicket(t.ticket_code)}
+                    className="rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold px-4 py-2 cursor-pointer"
+                  >
+                    Mulai Kerjakan Tiket
+                  </button>
+                )}
+
+                {t.status === "IN_PROGRESS" && (
+                  <div className="space-y-4 pt-3 border-t border-slate-100">
+                    {/* 1. Upload foto bukti */}
+                    <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 rounded-xl p-3 text-xs">
+                      <div>
+                        <span className="font-bold">1. Foto Bukti Pengerjaan</span>{" "}
+                        <span className="text-slate-500">({t.photos?.length || 0} foto terunggah, minimal 1 wajib)</span>
+                      </div>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => uploadPhoto(t.ticket_code, e.target.files?.[0] || null)}
+                        className="text-xs"
+                      />
+                    </div>
+
+                    {/* 2. Laporan barang */}
+                    {lines.length > 0 && (
+                      <div className="bg-slate-50 rounded-xl p-3 space-y-2 text-xs">
+                        <div className="font-bold">2. Laporan Barang Terpakai &amp; Dikembalikan</div>
+                        {lines.map((ln, idx) => (
+                          <div key={ln.item_sku} className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                            <input readOnly value={ln.item_sku} className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 font-mono-num font-bold" />
+                            <input
+                              type="number"
+                              min={0}
+                              placeholder="Terpakai"
+                              value={ln.used}
+                              onChange={(e) => {
+                                const copy = [...lines];
+                                copy[idx] = { ...ln, used: e.target.value };
+                                setItemsByTicket({ ...itemsByTicket, [t.ticket_code]: copy });
+                              }}
+                              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono-num"
+                            />
+                            <input
+                              type="number"
+                              min={0}
+                              placeholder="Dikembalikan"
+                              value={ln.returned}
+                              onChange={(e) => {
+                                const copy = [...lines];
+                                copy[idx] = { ...ln, returned: e.target.value };
+                                setItemsByTicket({ ...itemsByTicket, [t.ticket_code]: copy });
+                              }}
+                              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono-num"
+                            />
+                            <input
+                              placeholder="Serial terpasang (opsional)"
+                              value={ln.serial_numbers_installed}
+                              onChange={(e) => {
+                                const copy = [...lines];
+                                copy[idx] = { ...ln, serial_numbers_installed: e.target.value };
+                                setItemsByTicket({ ...itemsByTicket, [t.ticket_code]: copy });
+                              }}
+                              className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono-num"
+                            />
+                          </div>
+                        ))}
+                        <button
+                          onClick={() => reportItems(t.ticket_code)}
+                          className="rounded-lg bg-slate-900 text-white font-bold px-3.5 py-1.5 cursor-pointer"
+                        >
+                          Kirim Laporan Barang ke SCM
+                        </button>
+                      </div>
+                    )}
+
+                    {/* 3. Profil lokasi & Resolve */}
+                    <div className="space-y-2 text-xs">
+                      <div className="font-bold">3. Profil Lokasi &amp; Penyelesaian Tiket</div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                        <input type="number" step="0.0001" value={rf.latitude} onChange={(e) => setResolveByTicket({ ...resolveByTicket, [t.ticket_code]: { ...rf, latitude: e.target.value } })} placeholder="Latitude (mis. -6.8842)" className="rounded-lg border border-slate-300 px-3 py-2 font-mono-num" />
+                        <input type="number" step="0.0001" value={rf.longitude} onChange={(e) => setResolveByTicket({ ...resolveByTicket, [t.ticket_code]: { ...rf, longitude: e.target.value } })} placeholder="Longitude (mis. 107.6138)" className="rounded-lg border border-slate-300 px-3 py-2 font-mono-num" />
+                        <input value={rf.ont_serial_number} onChange={(e) => setResolveByTicket({ ...resolveByTicket, [t.ticket_code]: { ...rf, ont_serial_number: e.target.value } })} placeholder="Serial Number ONT" className="rounded-lg border border-slate-300 px-3 py-2 font-mono-num" />
+                        <input type="number" step="0.1" value={rf.signal_dbm} onChange={(e) => setResolveByTicket({ ...resolveByTicket, [t.ticket_code]: { ...rf, signal_dbm: e.target.value } })} placeholder="Redaman dBm (mis. -18.5)" className="rounded-lg border border-slate-300 px-3 py-2 font-mono-num" />
+                        <input type="number" step="0.1" value={rf.speedtest_mbps} onChange={(e) => setResolveByTicket({ ...resolveByTicket, [t.ticket_code]: { ...rf, speedtest_mbps: e.target.value } })} placeholder="Speedtest Mbps" className="rounded-lg border border-slate-300 px-3 py-2 font-mono-num" />
+                        <input value={rf.site_condition_notes} onChange={(e) => setResolveByTicket({ ...resolveByTicket, [t.ticket_code]: { ...rf, site_condition_notes: e.target.value } })} placeholder="Catatan kondisi lokasi..." className="rounded-lg border border-slate-300 px-3 py-2" />
+                      </div>
+                      <input value={rf.resolution_notes} onChange={(e) => setResolveByTicket({ ...resolveByTicket, [t.ticket_code]: { ...rf, resolution_notes: e.target.value } })} placeholder="Catatan penyelesaian (opsional)" className="w-full rounded-lg border border-slate-300 px-3 py-2" />
+                      <button
+                        onClick={() => resolveTicket(t.ticket_code)}
+                        className="rounded-lg bg-[#E11D2E] hover:bg-[#BE123C] text-white font-bold px-4 py-2 cursor-pointer"
+                      >
+                        ✓ Selesaikan Tiket (Resolve)
+                      </button>
+                    </div>
                   </div>
                 )}
               </div>

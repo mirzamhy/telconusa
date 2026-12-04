@@ -1,7 +1,7 @@
 ---
 track: crm
 owner_team: Kelompok CRM
-updated: '2026-11-25'
+updated: '2026-12-04'
 folders: [apps/web, apps/crm-web, services/crm-api]
 owns:
 - {entity: Customer, id_format: CUS-000001}
@@ -14,35 +14,35 @@ owns:
 - {entity: TechnicianRating, id_format: per TKT}
 provides:
   api:
-  - {id: POST /api/v1/auth/register, status: MOCKED, since: '2026-11-25'}
-  - {id: POST /api/v1/auth/login, status: MOCKED, since: '2026-11-25'}
-  - {id: GET /api/v1/catalog, status: MOCKED, since: '2026-11-25'}
-  - {id: GET /api/v1/coverage, status: MOCKED, since: '2026-11-25'}
-  - {id: POST /api/v1/orders, status: MOCKED, since: '2026-11-25'}
-  - {id: 'GET /api/v1/orders/{order_no}', status: MOCKED, since: '2026-11-25'}
-  - {id: GET /api/v1/portal/me, status: MOCKED, since: '2026-11-25'}
-  - {id: POST /api/v1/tickets, status: MOCKED, since: '2026-11-25'}
-  - {id: GET /api/v1/tickets, status: MOCKED, since: '2026-11-25'}
-  - {id: 'GET /api/v1/tickets/{ticket_code}', status: MOCKED, since: '2026-11-25'}
-  - {id: GET /api/v1/technicians/available, status: MOCKED, since: '2026-11-25'}
-  - {id: 'POST /api/v1/tickets/{ticket_code}/assign', status: MOCKED, since: '2026-11-25'}
-  - {id: GET /api/v1/technician/tickets, status: MOCKED, since: '2026-11-25'}
-  - {id: 'POST /api/v1/tickets/{ticket_code}/start', status: MOCKED, since: '2026-11-25'}
-  - {id: 'POST /api/v1/tickets/{ticket_code}/photos', status: MOCKED, since: '2026-11-25'}
-  - {id: 'POST /api/v1/tickets/{ticket_code}/items-report', status: MOCKED, since: '2026-11-25'}
-  - {id: 'POST /api/v1/tickets/{ticket_code}/resolve', status: MOCKED, since: '2026-11-25'}
-  - {id: 'POST /api/v1/tickets/{ticket_code}/rating', status: MOCKED, since: '2026-11-25'}
-  - {id: 'GET /api/v1/subscriptions/{subscription_code}/site-profile', status: MOCKED, since: '2026-11-25'}
-  - {id: GET /api/v1/dashboard/summary, status: MOCKED, since: '2026-11-25'}
+  - {id: POST /api/v1/auth/register, status: LIVE, since: '2026-12-04', test: services/crm-api/tests/test_crm_flow.py}
+  - {id: POST /api/v1/auth/login, status: LIVE, since: '2026-12-04', test: services/crm-api/tests/test_crm_flow.py}
+  - {id: GET /api/v1/catalog, status: LIVE, since: '2026-12-04', test: services/crm-api/tests/test_crm_flow.py}
+  - {id: GET /api/v1/coverage, status: LIVE, since: '2026-12-04', test: services/crm-api/tests/test_crm_flow.py}
+  - {id: POST /api/v1/orders, status: LIVE, since: '2026-12-04', test: services/crm-api/tests/test_crm_flow.py}
+  - {id: 'GET /api/v1/orders/{order_no}', status: LIVE, since: '2026-12-04', test: services/crm-api/tests/test_crm_flow.py}
+  - {id: GET /api/v1/portal/me, status: LIVE, since: '2026-12-04', test: services/crm-api/tests/test_crm_flow.py}
+  - {id: POST /api/v1/tickets, status: LIVE, since: '2026-12-04', test: services/crm-api/tests/test_crm_flow.py}
+  - {id: GET /api/v1/tickets, status: LIVE, since: '2026-12-04', test: services/crm-api/tests/test_crm_flow.py}
+  - {id: 'GET /api/v1/tickets/{ticket_code}', status: LIVE, since: '2026-12-04', test: services/crm-api/tests/test_crm_flow.py}
+  - {id: GET /api/v1/technicians/available, status: LIVE, since: '2026-12-04', test: services/crm-api/tests/test_crm_flow.py}
+  - {id: 'POST /api/v1/tickets/{ticket_code}/assign', status: LIVE, since: '2026-12-04', test: services/crm-api/tests/test_crm_flow.py}
+  - {id: GET /api/v1/technician/tickets, status: LIVE, since: '2026-12-04', test: services/crm-api/tests/test_crm_flow.py}
+  - {id: 'POST /api/v1/tickets/{ticket_code}/start', status: LIVE, since: '2026-12-04', test: services/crm-api/tests/test_crm_flow.py}
+  - {id: 'POST /api/v1/tickets/{ticket_code}/photos', status: LIVE, since: '2026-12-04', test: services/crm-api/tests/test_crm_flow.py}
+  - {id: 'POST /api/v1/tickets/{ticket_code}/items-report', status: LIVE, since: '2026-12-04', test: services/crm-api/tests/test_crm_flow.py}
+  - {id: 'POST /api/v1/tickets/{ticket_code}/resolve', status: LIVE, since: '2026-12-04', test: services/crm-api/tests/test_crm_flow.py}
+  - {id: 'POST /api/v1/tickets/{ticket_code}/rating', status: LIVE, since: '2026-12-04', test: services/crm-api/tests/test_crm_flow.py}
+  - {id: 'GET /api/v1/subscriptions/{subscription_code}/site-profile', status: LIVE, since: '2026-12-04', test: services/crm-api/tests/test_crm_flow.py}
+  - {id: GET /api/v1/dashboard/summary, status: LIVE, since: '2026-12-04', test: services/crm-api/tests/test_crm_flow.py}
   events:
-  - {id: invoice.requested, status: MOCKED, since: '2026-11-25'}
-  - {id: referral.used, status: MOCKED, since: '2026-11-25'}
-  - {id: ticket.created, status: MOCKED, since: '2026-11-25'}
-  - {id: ticket.assigned, status: MOCKED, since: '2026-11-25'}
-  - {id: ticket.items_reported, status: MOCKED, since: '2026-11-25'}
-  - {id: ticket.resolved, status: MOCKED, since: '2026-11-25'}
-  - {id: subscription.activated, status: MOCKED, since: '2026-11-25'}
-  - {id: technician.rated, status: MOCKED, since: '2026-11-25'}
+  - {id: invoice.requested, status: LIVE, since: '2026-12-04', test: services/crm-api/tests/test_crm_flow.py}
+  - {id: referral.used, status: LIVE, since: '2026-12-04', test: services/crm-api/tests/test_crm_flow.py}
+  - {id: ticket.created, status: LIVE, since: '2026-12-04', test: services/crm-api/tests/test_crm_flow.py}
+  - {id: ticket.assigned, status: LIVE, since: '2026-12-04', test: services/crm-api/tests/test_crm_flow.py}
+  - {id: ticket.items_reported, status: LIVE, since: '2026-12-04', test: services/crm-api/tests/test_crm_flow.py}
+  - {id: ticket.resolved, status: LIVE, since: '2026-12-04', test: services/crm-api/tests/test_crm_flow.py}
+  - {id: subscription.activated, status: LIVE, since: '2026-12-04', test: services/crm-api/tests/test_crm_flow.py}
+  - {id: technician.rated, status: LIVE, since: '2026-12-04', test: services/crm-api/tests/test_crm_flow.py}
 consumes:
   api:
   - {id: 'GET /api/v1/customers/{customer_code}/invoices', from: finance, status: PLANNED}

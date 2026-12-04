@@ -32,11 +32,14 @@ function OrderFormContent() {
   const [user, setUser] = useState<CustomerUser | null>(null);
 
   const [form, setForm] = useState({
+    recipient_name: "",
+    recipient_whatsapp: "",
+    recipient_email: "",
     install_address: "",
     city_code: "BDG",
     postal_code: "40132",
     sku: initialSku,
-    referral_code: initialRef || "REF-EMP0017",
+    referral_code: initialRef,
   });
   const [refInfo, setRefInfo] = useState<{ valid: boolean; name?: string } | null>(null);
   const [loading, setLoading] = useState(false);
@@ -48,6 +51,12 @@ function OrderFormContent() {
     if (auth.token && auth.user && auth.user.role === "CUSTOMER") {
       setToken(auth.token);
       setUser(auth.user);
+      setForm((prev) => ({
+        ...prev,
+        recipient_name: prev.recipient_name || auth.user?.name || "",
+        recipient_whatsapp: prev.recipient_whatsapp || auth.user?.whatsapp_number || "",
+        recipient_email: prev.recipient_email || auth.user?.email || "",
+      }));
     }
     setAuthReady(true);
   }, []);
@@ -91,11 +100,18 @@ function OrderFormContent() {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          install_address: form.install_address,
-          city_code: form.city_code,
-          postal_code: form.postal_code,
+          recipient: {
+            name: form.recipient_name.trim(),
+            whatsapp: form.recipient_whatsapp.trim(),
+            ...(form.recipient_email.trim() ? { email: form.recipient_email.trim() } : {}),
+          },
+          install_address: {
+            address: form.install_address.trim(),
+            city_code: form.city_code,
+            postal_code: form.postal_code.trim(),
+          },
           sku: form.sku,
-          referral_code: form.referral_code.trim() || null,
+          ...(form.referral_code.trim() ? { referral_code: form.referral_code.trim() } : {}),
         }),
       });
       if (res.status === 401) {
@@ -177,8 +193,7 @@ function OrderFormContent() {
                 </div>
                 <div className="text-sm text-emerald-950 space-y-1.5 font-mono-num">
                   <div>No. Order: <strong>{result.order_no}</strong></div>
-                  <div>Kode Pelanggan: <strong>{result.customer_code}</strong></div>
-                  <div>Work Order Teknisi: <strong>{result.work_order_code}</strong></div>
+                  <div>Kode Langganan: <strong>{result.subscription_code}</strong></div>
                   <div>Status Order: <strong>{result.status}</strong></div>
                   <div>Total Tagihan (+PPN 11%): <strong>{formatIDR(result.estimated_total_with_ppn)}</strong></div>
                 </div>
@@ -241,9 +256,42 @@ function OrderFormContent() {
                     </select>
                   </div>
 
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Nama Penerima Layanan</label>
+                      <input
+                        required
+                        value={form.recipient_name}
+                        onChange={(e) => setForm({ ...form, recipient_name: e.target.value })}
+                        placeholder="Nama penerima..."
+                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">No. WhatsApp Penerima</label>
+                      <input
+                        required
+                        value={form.recipient_whatsapp}
+                        onChange={(e) => setForm({ ...form, recipient_whatsapp: e.target.value })}
+                        placeholder="62812..."
+                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono-num"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-slate-700 mb-1">Email Penerima (Opsional)</label>
+                      <input
+                        type="email"
+                        value={form.recipient_email}
+                        onChange={(e) => setForm({ ...form, recipient_email: e.target.value })}
+                        placeholder="email@contoh.com"
+                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                      />
+                    </div>
+                  </div>
+
                   <div>
                     <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Alamat Pemasangan (Wajib — tiap layanan dapat memiliki alamat berbeda)
+                      Alamat Pemasangan (Wajib — boleh berbeda dari pemilik akun)
                     </label>
                     <textarea
                       required

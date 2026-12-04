@@ -1,10 +1,30 @@
 import uuid
-from sqlalchemy import BigInteger, Boolean, Column, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, func
+from sqlalchemy import (
+    BigInteger,
+    Boolean,
+    Column,
+    Date,
+    DateTime,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    Text,
+    func,
+)
 from app.database import Base
+from shared.event_receiver import make_processed_event_model
+from shared.ids import make_counter_model
+from shared.outbox import make_outbox_models
 
 
 def gen_uuid() -> str:
     return str(uuid.uuid4())
+
+
+IdCounter = make_counter_model(Base)
+ProcessedEvent = make_processed_event_model(Base)
+OutboxEvent, DeadLetterEvent = make_outbox_models(Base)
 
 
 class CoverageArea(Base):
@@ -94,27 +114,26 @@ class Subscription(Base):
     install_address_id = Column(String(36), ForeignKey("customer_install_addresses.id"), nullable=True)
     sku = Column(String(20), nullable=False)
     monthly_price = Column(BigInteger, nullable=False)
+    recipient_name = Column(String(120), nullable=False, default="")
+    recipient_whatsapp = Column(String(20), nullable=False, default="")
+    recipient_email = Column(String(120), nullable=True)
     status = Column(String(20), nullable=False, default="PENDING")
     activated_at = Column(DateTime, nullable=True)
 
 
-class WorkOrder(Base):
-    __tablename__ = "work_orders"
+class SiteProfile(Base):
+    __tablename__ = "site_profiles"
     id = Column(String(36), primary_key=True, default=gen_uuid)
-    work_order_code = Column(String(20), nullable=False, unique=True)
-    order_id = Column(String(36), ForeignKey("orders.id"), nullable=False)
+    subscription_id = Column(String(36), ForeignKey("subscriptions.id"), nullable=False, unique=True)
     install_address_id = Column(String(36), ForeignKey("customer_install_addresses.id"), nullable=True)
-    technician_employee_id = Column(String(20), nullable=True)
-    work_order_type = Column(String(20), nullable=False, default="INSTALLATION")
-    installation_status = Column(String(24), nullable=False, default="PENDING_ASSIGNMENT")
-    kit_id = Column(String(24), nullable=True)
-    ont_serial_number = Column(String(40), nullable=True)
-    cable_used_meters = Column(Integer, nullable=True)
-    signal_dbm = Column(Numeric(5, 2), nullable=True)
-    speedtest_mbps = Column(Numeric(6, 2), nullable=True)
-    site_condition_notes = Column(Text, nullable=True)
-    scheduled_date = Column(Date, nullable=True)
-    created_at = Column(DateTime, server_default=func.now())
+    latitude = Column(Numeric(10, 7), nullable=False)
+    longitude = Column(Numeric(10, 7), nullable=False)
+    ont_serial_number = Column(String(40), nullable=False)
+    signal_dbm = Column(Numeric(5, 2), nullable=False)
+    speedtest_mbps = Column(Numeric(6, 2), nullable=False)
+    site_condition_notes = Column(Text, nullable=False)
+    recorded_by = Column(String(20), nullable=False)
+    recorded_at = Column(String(40), nullable=False)
 
 
 class Ticket(Base):
@@ -122,38 +141,34 @@ class Ticket(Base):
     id = Column(String(36), primary_key=True, default=gen_uuid)
     ticket_code = Column(String(20), nullable=False, unique=True)
     customer_id = Column(String(36), ForeignKey("customers.id"), nullable=False)
-    subscription_id = Column(String(36), nullable=True)
+    subscription_id = Column(String(36), ForeignKey("subscriptions.id"), nullable=True)
+    order_id = Column(String(36), ForeignKey("orders.id"), nullable=True)
+    install_address_id = Column(String(36), ForeignKey("customer_install_addresses.id"), nullable=True)
+    type = Column(String(20), nullable=False, default="COMPLAINT")
     priority = Column(String(4), nullable=False, default="P3")
     subject = Column(String(160), nullable=False)
     description = Column(Text, nullable=True)
     status = Column(String(20), nullable=False, default="OPEN")
-    assigned_technician_id = Column(String(20), nullable=True)
+    technician_employee_id = Column(String(20), nullable=True)
+    materials_status = Column(String(24), nullable=False, default="NOT_REQUESTED")
+    stock_request_no = Column(String(32), nullable=True)
+    required_items_json = Column(Text, nullable=False, default="[]")
+    issued_items_json = Column(Text, nullable=False, default="[]")
+    items_reported = Column(Boolean, nullable=False, default=False)
+    photos_json = Column(Text, nullable=False, default="[]")
+    resolution_notes = Column(Text, nullable=True)
+    assigned_by = Column(String(20), nullable=True)
+    assigned_at = Column(DateTime, nullable=True)
+    resolved_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, server_default=func.now())
 
 
 class TechnicianRating(Base):
     __tablename__ = "technician_ratings"
     id = Column(String(36), primary_key=True, default=gen_uuid)
-    work_order_id = Column(String(36), ForeignKey("work_orders.id"), nullable=False, unique=True)
+    ticket_id = Column(String(36), ForeignKey("tickets.id"), nullable=False, unique=True)
     customer_id = Column(String(36), ForeignKey("customers.id"), nullable=False)
     technician_employee_id = Column(String(20), nullable=False)
     rating_score = Column(Integer, nullable=False)
     rating_comment = Column(Text, nullable=True)
-    created_at = Column(DateTime, server_default=func.now())
-
-
-class ProcessedEvent(Base):
-    __tablename__ = "processed_events"
-    event_id = Column(String(40), primary_key=True)
-    event_type = Column(String(60), nullable=False)
-    processed_at = Column(DateTime, server_default=func.now())
-
-
-class OutboxEvent(Base):
-    __tablename__ = "outbox_events"
-    id = Column(String(36), primary_key=True, default=gen_uuid)
-    event_type = Column(String(60), nullable=False)
-    correlation_id = Column(String(40), nullable=False)
-    payload_json = Column(Text, nullable=False)
-    status = Column(String(20), nullable=False, default="SENT")
     created_at = Column(DateTime, server_default=func.now())
