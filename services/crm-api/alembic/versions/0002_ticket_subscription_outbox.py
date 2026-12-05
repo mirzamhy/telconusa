@@ -14,62 +14,82 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.create_table(
-        "id_counters",
-        sa.Column("key", sa.String(64), primary_key=True),
-        sa.Column("value", sa.BigInteger, nullable=False, server_default="0"),
-    )
+    bind = op.get_bind()
+    insp = sa.inspect(bind)
+    tables = set(insp.get_table_names())
 
-    op.drop_table("outbox_events")
-    op.create_table(
-        "outbox_events",
-        sa.Column("id", sa.String(36), primary_key=True),
-        sa.Column("event_id", sa.String(40), nullable=False, unique=True),
-        sa.Column("event_type", sa.String(60), nullable=False),
-        sa.Column("correlation_id", sa.String(40), nullable=False),
-        sa.Column("source", sa.String(20), nullable=False),
-        sa.Column("payload_json", sa.Text, nullable=False),
-        sa.Column("status", sa.String(16), nullable=False, server_default="PENDING"),
-        sa.Column("attempts", sa.Integer, nullable=False, server_default="0"),
-        sa.Column("next_attempt_at", sa.DateTime, nullable=False),
-        sa.Column("last_error", sa.Text, nullable=True),
-        sa.Column("created_at", sa.DateTime, server_default=sa.func.now()),
-    )
-    op.create_table(
-        "dead_letter_events",
-        sa.Column("id", sa.String(36), primary_key=True),
-        sa.Column("event_id", sa.String(40), nullable=False),
-        sa.Column("event_type", sa.String(60), nullable=False),
-        sa.Column("correlation_id", sa.String(40), nullable=False),
-        sa.Column("source", sa.String(20), nullable=False),
-        sa.Column("payload_json", sa.Text, nullable=False),
-        sa.Column("attempts", sa.Integer, nullable=False),
-        sa.Column("last_error", sa.Text, nullable=True),
-        sa.Column("dead_at", sa.DateTime, nullable=False),
-    )
+    if "id_counters" not in tables:
+        op.create_table(
+            "id_counters",
+            sa.Column("key", sa.String(64), primary_key=True),
+            sa.Column("value", sa.BigInteger, nullable=False, server_default="0"),
+        )
 
-    op.add_column("subscriptions", sa.Column("recipient_name", sa.String(120), nullable=False, server_default=""))
-    op.add_column("subscriptions", sa.Column("recipient_whatsapp", sa.String(20), nullable=False, server_default=""))
-    op.add_column("subscriptions", sa.Column("recipient_email", sa.String(120), nullable=True))
+    if "outbox_events" in tables:
+        outbox_cols = {c["name"] for c in insp.get_columns("outbox_events")}
+        if "event_id" not in outbox_cols:
+            op.drop_table("outbox_events")
+            tables.remove("outbox_events")
+    if "outbox_events" not in tables:
+        op.create_table(
+            "outbox_events",
+            sa.Column("id", sa.String(36), primary_key=True),
+            sa.Column("event_id", sa.String(40), nullable=False, unique=True),
+            sa.Column("event_type", sa.String(60), nullable=False),
+            sa.Column("correlation_id", sa.String(40), nullable=False),
+            sa.Column("source", sa.String(20), nullable=False),
+            sa.Column("payload_json", sa.Text, nullable=False),
+            sa.Column("status", sa.String(16), nullable=False, server_default="PENDING"),
+            sa.Column("attempts", sa.Integer, nullable=False, server_default="0"),
+            sa.Column("next_attempt_at", sa.DateTime, nullable=False),
+            sa.Column("last_error", sa.Text, nullable=True),
+            sa.Column("created_at", sa.DateTime, server_default=sa.func.now()),
+        )
 
-    op.create_table(
-        "site_profiles",
-        sa.Column("id", sa.String(36), primary_key=True),
-        sa.Column("subscription_id", sa.String(36), sa.ForeignKey("subscriptions.id"), nullable=False, unique=True),
-        sa.Column("install_address_id", sa.String(36), sa.ForeignKey("customer_install_addresses.id"), nullable=True),
-        sa.Column("latitude", sa.Numeric(10, 7), nullable=False),
-        sa.Column("longitude", sa.Numeric(10, 7), nullable=False),
-        sa.Column("ont_serial_number", sa.String(40), nullable=False),
-        sa.Column("signal_dbm", sa.Numeric(5, 2), nullable=False),
-        sa.Column("speedtest_mbps", sa.Numeric(6, 2), nullable=False),
-        sa.Column("site_condition_notes", sa.Text, nullable=False),
-        sa.Column("recorded_by", sa.String(20), nullable=False),
-        sa.Column("recorded_at", sa.String(40), nullable=False),
-    )
+    if "dead_letter_events" not in tables:
+        op.create_table(
+            "dead_letter_events",
+            sa.Column("id", sa.String(36), primary_key=True),
+            sa.Column("event_id", sa.String(40), nullable=False),
+            sa.Column("event_type", sa.String(60), nullable=False),
+            sa.Column("correlation_id", sa.String(40), nullable=False),
+            sa.Column("source", sa.String(20), nullable=False),
+            sa.Column("payload_json", sa.Text, nullable=False),
+            sa.Column("attempts", sa.Integer, nullable=False),
+            sa.Column("last_error", sa.Text, nullable=True),
+            sa.Column("dead_at", sa.DateTime, nullable=False),
+        )
 
-    op.drop_table("technician_ratings")
-    op.drop_table("work_orders")
-    op.drop_table("tickets")
+    sub_cols = {c["name"] for c in insp.get_columns("subscriptions")}
+    if "recipient_name" not in sub_cols:
+        op.add_column("subscriptions", sa.Column("recipient_name", sa.String(120), nullable=False, server_default=""))
+    if "recipient_whatsapp" not in sub_cols:
+        op.add_column("subscriptions", sa.Column("recipient_whatsapp", sa.String(20), nullable=False, server_default=""))
+    if "recipient_email" not in sub_cols:
+        op.add_column("subscriptions", sa.Column("recipient_email", sa.String(120), nullable=True))
+
+    if "site_profiles" not in tables:
+        op.create_table(
+            "site_profiles",
+            sa.Column("id", sa.String(36), primary_key=True),
+            sa.Column("subscription_id", sa.String(36), sa.ForeignKey("subscriptions.id"), nullable=False, unique=True),
+            sa.Column("install_address_id", sa.String(36), sa.ForeignKey("customer_install_addresses.id"), nullable=True),
+            sa.Column("latitude", sa.Numeric(10, 7), nullable=False),
+            sa.Column("longitude", sa.Numeric(10, 7), nullable=False),
+            sa.Column("ont_serial_number", sa.String(40), nullable=False),
+            sa.Column("signal_dbm", sa.Numeric(5, 2), nullable=False),
+            sa.Column("speedtest_mbps", sa.Numeric(6, 2), nullable=False),
+            sa.Column("site_condition_notes", sa.Text, nullable=False),
+            sa.Column("recorded_by", sa.String(20), nullable=False),
+            sa.Column("recorded_at", sa.String(40), nullable=False),
+        )
+
+    if "technician_ratings" in tables:
+        op.drop_table("technician_ratings")
+    if "work_orders" in tables:
+        op.drop_table("work_orders")
+    if "tickets" in tables:
+        op.drop_table("tickets")
 
     op.create_table(
         "tickets",
@@ -87,10 +107,10 @@ def upgrade() -> None:
         sa.Column("technician_employee_id", sa.String(20), nullable=True),
         sa.Column("materials_status", sa.String(24), nullable=False, server_default="NOT_REQUESTED"),
         sa.Column("stock_request_no", sa.String(32), nullable=True),
-        sa.Column("required_items_json", sa.Text, nullable=False, server_default="[]"),
-        sa.Column("issued_items_json", sa.Text, nullable=False, server_default="[]"),
+        sa.Column("required_items_json", sa.Text, nullable=False),
+        sa.Column("issued_items_json", sa.Text, nullable=False),
         sa.Column("items_reported", sa.Boolean, nullable=False, server_default=sa.false()),
-        sa.Column("photos_json", sa.Text, nullable=False, server_default="[]"),
+        sa.Column("photos_json", sa.Text, nullable=False),
         sa.Column("resolution_notes", sa.Text, nullable=True),
         sa.Column("assigned_by", sa.String(20), nullable=True),
         sa.Column("assigned_at", sa.DateTime, nullable=True),
