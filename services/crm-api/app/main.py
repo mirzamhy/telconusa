@@ -186,8 +186,9 @@ class OrderCreateRequest(BaseModel):
 
 
 class TicketCreateRequest(BaseModel):
-    subscription_code: str
-    type: str = Field(..., pattern="^(MAINTENANCE|COMPLAINT)$")
+    subscription_code: Optional[str] = None
+    type: str = Field(default="COMPLAINT", pattern="^(MAINTENANCE|COMPLAINT)$")
+    priority: Optional[str] = Field(default="P2", pattern="^P[1-4]$")
     subject: str = Field(..., min_length=3, max_length=160)
     description: str = Field(..., min_length=3)
 
@@ -597,26 +598,35 @@ async def create_ticket(
     user: dict = Depends(require_roles("CUSTOMER", "CS_AGENT", "CRM_MANAGER")),
     db: Session = Depends(get_db),
 ):
-    sub = db.query(Subscription).filter_by(subscription_code=body.subscription_code).first()
-    if not sub:
-        raise HTTPException(status_code=404, detail="Langganan tidak ditemukan")
-    cust = db.query(Customer).filter_by(id=sub.customer_id).first()
-    if not cust:
-        raise HTTPException(status_code=404, detail="Pelanggan tidak ditemukan")
-    if user.get("role") == "CUSTOMER" and cust.customer_code != user.get("sub"):
-        raise HTTPException(status_code=403, detail="Anda tidak berhak membuat tiket untuk langganan ini")
+    sub = None
+    if body.subscription_code:
+        sub = db.query(Subscription).filter_by(subscription_code=body.subscription_code).first()
+        if not sub:
+            raise HTTPException(status_code=404, detail="Langganan tidak ditemukan")
+        cust = db.query(Customer).filter_by(id=sub.customer_id).first()
+        if not cust:
+            raise HTTPException(status_code=404, detail="Pelanggan tidak ditemukan")
+        if user.get("role") == "CUSTOMER" and cust.customer_code != user.get("sub"):
+            raise HTTPException(status_code=403, detail="Anda tidak berhak membuat tiket untuk langganan ini")
+    else:
+        if user.get("role") != "CUSTOMER":
+            raise HTTPException(status_code=422, detail="subscription_code wajib diisi oleh staf")
+        cust = db.query(Customer).filter_by(customer_code=user.get("sub")).first()
+        if not cust:
+            raise HTTPException(status_code=404, detail="Pelanggan tidak ditemukan")
+        sub = db.query(Subscription).filter_by(customer_id=cust.id).first()
 
     t_code = _next_ticket_code(db)
-    required_items = await _fetch_package_kit(sub.sku, t_code) if body.type == "MAINTENANCE" else []
-    addr = db.query(CustomerInstallAddress).filter_by(id=sub.install_address_id).first()
+    required_items = await _fetch_package_kit(sub.sku, t_code) if (body.type == "MAINTENANCE" and sub) else []
+    addr = db.query(CustomerInstallAddress).filter_by(id=sub.install_address_id).first() if (sub and sub.install_address_id) else None
 
     t = Ticket(
         ticket_code=t_code,
         customer_id=cust.id,
-        subscription_id=sub.id,
-        install_address_id=sub.install_address_id,
+        subscription_id=sub.id if sub else None,
+        install_address_id=sub.install_address_id if sub else None,
         type=body.type,
-        priority="P2",
+        priority=body.priority or "P2",
         subject=body.subject.strip()[:160],
         description=body.description.strip(),
         status="OPEN",
@@ -633,7 +643,7 @@ async def create_ticket(
         {
             "ticket_code": t_code,
             "type": body.type,
-            "subscription_code": sub.subscription_code,
+            "subscription_code": sub.subscription_code if sub else "",
             "customer_code": cust.customer_code,
             "install_address": {
                 "address_code": addr.address_code if addr else "",
@@ -642,9 +652,9 @@ async def create_ticket(
                 "postal_code": addr.postal_code if addr else "",
             },
             "recipient": {
-                "name": sub.recipient_name or cust.full_name,
-                "whatsapp": sub.recipient_whatsapp or cust.whatsapp_number,
-                "email": sub.recipient_email or cust.email,
+                "name": (sub.recipient_name if sub and sub.recipient_name else cust.full_name),
+                "whatsapp": (sub.recipient_whatsapp if sub and sub.recipient_whatsapp else cust.whatsapp_number),
+                "email": (sub.recipient_email if sub else cust.email),
             },
             "required_items": required_items,
         },
@@ -758,12 +768,15 @@ async def list_available_technicians(
     if city_filter:
         params["city_code"] = city_filter
 
-    async with httpx.AsyncClient(timeout=3.0) as client:
-        r = await client.get(
-            f"{settings.HRM_API_URL}/api/v1/employees/available",
-            params=params,
-            headers=service_headers("crm", ["employees:read"], correlation_id=ticket_code or "tech-list"),
-        )
+    try:
+        async with httpx.AsyncClient(timeout=3.0) as client:
+            r = await client.get(
+                f"{settings.HRM_API_URL}/api/v1/employees/available",
+                params=params,
+                headers=service_headers("crm", ["employees:read"], correlation_id=ticket_code or "tech-list"),
+            )
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"Gagal menghubungi HRM: {exc}") from exc
     if r.status_code != 200:
         raise HTTPException(status_code=502, detail="Gagal mengambil daftar teknisi dari HRM")
 
