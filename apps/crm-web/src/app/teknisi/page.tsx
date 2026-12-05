@@ -32,6 +32,16 @@ const EMPTY_RESOLVE_FORM: ResolveFormDraft = {
   resolution_notes: "",
 };
 
+function extractErrorMessage(body: any, fallback: string): string {
+  const d = body?.detail;
+  if (typeof d === "string") return d;
+  if (d && typeof d?.message === "string") return d.message;
+  if (Array.isArray(d) && d.length > 0) {
+    return d.map((x: any) => `${(x.loc || []).slice(-1)[0] || "field"}: ${x.msg}`).join("; ");
+  }
+  return fallback;
+}
+
 export default function TechnicianDashboardPage() {
   const router = useRouter();
   const [user, setUser] = useState<any>(null);
@@ -98,7 +108,7 @@ export default function TechnicianDashboardPage() {
       load(token);
     } else {
       const b = await res.json().catch(() => ({}));
-      setErr(b.detail?.message || b.detail || "Gagal memulai tiket");
+      setErr(extractErrorMessage(b, "Gagal memulai tiket"));
     }
   }
 
@@ -119,7 +129,7 @@ export default function TechnicianDashboardPage() {
       load(token);
     } else {
       const b = await res.json().catch(() => ({}));
-      setErr(b.detail?.message || b.detail || "Gagal mengunggah foto");
+      setErr(extractErrorMessage(b, "Gagal mengunggah foto"));
     }
   }
 
@@ -148,15 +158,30 @@ export default function TechnicianDashboardPage() {
       load(token);
     } else {
       const b = await res.json().catch(() => ({}));
-      setErr(b.detail?.message || b.detail || "Gagal mengirim laporan barang");
+      setErr(extractErrorMessage(b, "Gagal mengirim laporan barang"));
     }
   }
 
-  async function resolveTicket(ticketCode: string) {
+  async function resolveTicket(ticketCode: string, photoCount: number) {
     if (!token) return;
     setMsg(null);
     setErr(null);
+    if (photoCount < 1) {
+      setErr("Minimal 1 foto bukti pengerjaan wajib diunggah di langkah 1 sebelum menyelesaikan tiket.");
+      return;
+    }
     const f = resolveByTicket[ticketCode] || EMPTY_RESOLVE_FORM;
+    if (
+      !f.latitude.trim() ||
+      !f.longitude.trim() ||
+      !f.ont_serial_number.trim() ||
+      !f.signal_dbm.trim() ||
+      !f.speedtest_mbps.trim() ||
+      !f.site_condition_notes.trim()
+    ) {
+      setErr("Semua kolom Profil Lokasi (Latitude, Longitude, Serial ONT, Redaman dBm, Speedtest Mbps, dan Catatan Kondisi) wajib diisi.");
+      return;
+    }
     const res = await fetch(`${CRM_API}/api/v1/tickets/${ticketCode}/resolve`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
@@ -177,7 +202,7 @@ export default function TechnicianDashboardPage() {
       load(token);
     } else {
       const b = await res.json().catch(() => ({}));
-      setErr(b.detail?.message || b.detail || "Gagal menyelesaikan tiket");
+      setErr(extractErrorMessage(b, "Gagal menyelesaikan tiket"));
     }
   }
 
@@ -361,7 +386,7 @@ export default function TechnicianDashboardPage() {
                       </div>
                       <input value={rf.resolution_notes} onChange={(e) => setResolveByTicket({ ...resolveByTicket, [t.ticket_code]: { ...rf, resolution_notes: e.target.value } })} placeholder="Catatan penyelesaian (opsional)" className="w-full rounded-lg border border-slate-300 px-3 py-2" />
                       <button
-                        onClick={() => resolveTicket(t.ticket_code)}
+                        onClick={() => resolveTicket(t.ticket_code, t.photos?.length || 0)}
                         className="rounded-lg bg-[#E11D2E] hover:bg-[#BE123C] text-white font-bold px-4 py-2 cursor-pointer"
                       >
                         ✓ Selesaikan Tiket (Resolve)
