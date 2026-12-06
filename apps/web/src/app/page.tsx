@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import CSWidget from "@/components/CSWidget";
+import TelcoNavbar from "@/components/TelcoNavbar";
 import { CRM_API, CustomerUser, formatIDR, getCustomerAuth } from "@/lib/auth";
 
 interface Product {
@@ -115,6 +116,7 @@ function DeviceIllustration({ line }: { line: string }) {
 export default function PersonalCustomerLandingPage() {
   const [products, setProducts] = useState<Product[]>(PERSONAL_FALLBACK);
   const [filter, setFilter] = useState<string>("ALL");
+  const [searchQuery, setSearchQuery] = useState<string>("");
   const [slideIdx, setSlideIdx] = useState(0);
   const [customerUser, setCustomerUser] = useState<CustomerUser | null>(null);
   const [customerToken, setCustomerToken] = useState<string | null>(null);
@@ -227,66 +229,25 @@ export default function PersonalCustomerLandingPage() {
       : { sku: "HOME-20", title: "TelcoHome Fiber 20 Mbps", price: 250000, reason: "Hemat & stabil untuk 1–3 perangkat harian, browsing, media sosial, dan meeting online." };
 
   const slide = HERO_SLIDES[slideIdx];
-  const filtered = filter === "ALL" ? products : products.filter((p) => p.business_line === filter);
+  const qNorm = searchQuery.trim().toLowerCase();
+  const filtered = products.filter((p) => {
+    const matchLine = filter === "ALL" || p.business_line === filter;
+    const matchQ =
+      !qNorm ||
+      p.name.toLowerCase().includes(qNorm) ||
+      p.sku.toLowerCase().includes(qNorm) ||
+      (p.description || "").toLowerCase().includes(qNorm);
+    return matchLine && matchQ;
+  });
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-slate-900">
-      {/* 100% Customer-Only Consumer Header */}
-      <header className="sticky top-0 z-40 bg-white/95 backdrop-blur-md border-b border-slate-100 shadow-xs">
-        <div className="max-w-7xl mx-auto px-5 sm:px-6 h-16 flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center shrink-0">
-            <img src="/brand/logos/telconusa-orbit-light.svg" alt="TelcoNusa" className="h-9 w-auto" />
-          </Link>
-
-          <nav className="hidden lg:flex items-center gap-6 text-sm font-semibold text-slate-600">
-            <a href="#produk" onClick={() => setFilter("HOME")} className="hover:text-[#E11D2E] transition">TelcoHome Fiber</a>
-            <a href="#produk" onClick={() => setFilter("PREPAID")} className="hover:text-[#E11D2E] transition">Prabayar 5G</a>
-            <a href="#produk" onClick={() => setFilter("POSTPAID")} className="hover:text-[#E11D2E] transition">Pascabayar</a>
-            <a href="#cakupan" className="hover:text-[#E11D2E] transition">Cek Cakupan</a>
-            <a href="#bantuan" className="hover:text-[#E11D2E] transition">Layanan CS 24/7</a>
-          </nav>
-
-          <div className="flex items-center gap-2">
-            {customerUser ? (
-              <>
-                <Link
-                  href="/portal"
-                  className="px-4 py-2 rounded-full border border-slate-200 hover:border-[#E11D2E] text-xs font-bold text-slate-700 hover:text-[#E11D2E] transition"
-                >
-                  MyTelcoNusa ({customerUser.name.split(" ")[0]})
-                </Link>
-                <Link
-                  href="/order?sku=HOME-50"
-                  className="px-5 py-2.5 rounded-full bg-[#E11D2E] hover:bg-[#BE123C] text-white text-xs font-bold shadow-md shadow-red-600/20 transition"
-                >
-                  Pesan Paket
-                </Link>
-              </>
-            ) : (
-              <>
-                <Link
-                  href="/login"
-                  className="px-4 py-2 rounded-full border border-slate-200 hover:border-[#E11D2E] text-xs font-bold text-slate-700 hover:text-[#E11D2E] transition"
-                >
-                  Masuk
-                </Link>
-                <Link
-                  href="/register"
-                  className="hidden sm:inline-flex px-4 py-2 rounded-full bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-800 transition"
-                >
-                  Daftar
-                </Link>
-                <Link
-                  href="/order?sku=HOME-50"
-                  className="px-5 py-2.5 rounded-full bg-[#E11D2E] hover:bg-[#BE123C] text-white text-xs font-bold shadow-md shadow-red-600/20 transition"
-                >
-                  Berlangganan
-                </Link>
-              </>
-            )}
-          </div>
-        </div>
-      </header>
+      <TelcoNavbar
+        activeSegment="personal"
+        searchValue={searchQuery}
+        onSearchChange={setSearchQuery}
+        onSelectBusinessLine={(line) => setFilter(line)}
+      />
 
       {/* DYNAMIC 3-SLIDE HERO CAROUSEL */}
       <section className="relative overflow-hidden bg-[#070B14] text-white pb-20 pt-14 md:pt-20 md:pb-28">

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import CSWidget from "@/components/CSWidget";
+import TelcoNavbar from "@/components/TelcoNavbar";
 import {
   CRM_API,
   CustomerUser,
@@ -42,6 +43,8 @@ function OrderFormContent() {
     referral_code: initialRef,
   });
   const [refInfo, setRefInfo] = useState<{ valid: boolean; name?: string } | null>(null);
+  const [coverageInfo, setCoverageInfo] = useState<{ checked: boolean; covered: boolean; label: string } | null>(null);
+  const [orderForOther, setOrderForOther] = useState(false);
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<any>(null);
   const [error, setError] = useState<string | null>(null);
@@ -69,6 +72,29 @@ function OrderFormContent() {
 
   const returnPath = `/order?sku=${encodeURIComponent(form.sku)}${initialRef ? `&ref=${encodeURIComponent(initialRef)}` : ""}`;
   const encodedNext = encodeURIComponent(returnPath);
+
+  async function checkPostalCoverage(postal: string) {
+    const clean = postal.trim();
+    if (clean.length < 4) {
+      setCoverageInfo(null);
+      return;
+    }
+    try {
+      const r = await fetch(`${CRM_API}/api/v1/coverage?postal_code=${encodeURIComponent(clean)}`, { cache: "no-store" });
+      if (r.ok) {
+        const d = await r.json();
+        setCoverageInfo({
+          checked: true,
+          covered: Boolean(d.is_covered),
+          label: d.is_covered
+            ? `Tercakup Fiber (${d.district}, ${d.city_name})`
+            : `Kode pos ${clean} belum tercakup jaringan fiber`,
+        });
+      }
+    } catch {
+      setCoverageInfo(null);
+    }
+  }
 
   async function verifyReferral() {
     if (!form.referral_code.trim()) return;
@@ -132,19 +158,24 @@ function OrderFormContent() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 py-10 px-4 sm:px-6">
-      <div className="max-w-5xl mx-auto">
-        <div className="flex items-center justify-between mb-8">
-          <Link href="/">
-            <img src="/brand/logos/telconusa-orbit-light.svg" alt="TelcoNusa" className="h-9 w-auto" />
-          </Link>
-          <div className="flex items-center gap-4 text-xs font-semibold">
-            <Link href="/bantuan" className="text-slate-600 hover:text-[#E11D2E]">
-              Butuh Bantuan CS?
-            </Link>
-            <Link href="/" className="text-slate-600 hover:text-[#E11D2E]">
-              ← Kembali ke Beranda
-            </Link>
+    <div className="min-h-screen bg-[#F7F8FA] flex flex-col">
+      <TelcoNavbar activeSegment="personal" />
+      <div className="max-w-5xl w-full mx-auto py-8 px-4 sm:px-6 flex-1">
+        {/* Stepper Bar */}
+        <div className="mb-7 bg-white rounded-2xl border border-slate-200/80 px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2 font-bold text-[#E11D2E]">
+            <span className="w-6 h-6 rounded-full bg-[#E11D2E] text-white inline-flex items-center justify-center text-[11px]">1</span>
+            Pilih Paket &amp; Alamat
+          </div>
+          <div className="hidden sm:block h-px flex-1 bg-slate-200 mx-2" />
+          <div className={`flex items-center gap-2 font-semibold ${result ? "text-[#E11D2E]" : "text-slate-400"}`}>
+            <span className={`w-6 h-6 rounded-full inline-flex items-center justify-center text-[11px] ${result ? "bg-[#E11D2E] text-white" : "bg-slate-200 text-slate-600"}`}>2</span>
+            Invoice &amp; Virtual Account
+          </div>
+          <div className="hidden sm:block h-px flex-1 bg-slate-200 mx-2" />
+          <div className="flex items-center gap-2 font-semibold text-slate-400">
+            <span className="w-6 h-6 rounded-full bg-slate-200 text-slate-600 inline-flex items-center justify-center text-[11px]">3</span>
+            Jadwal Teknisi Lapangan
           </div>
         </div>
 
@@ -256,6 +287,32 @@ function OrderFormContent() {
                     </select>
                   </div>
 
+                  <div className="flex items-center justify-between rounded-xl bg-slate-50 border border-slate-200/80 px-4 py-2.5 text-xs">
+                    <span className="font-semibold text-slate-700">Pesan layanan untuk orang lain?</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const next = !orderForOther;
+                        setOrderForOther(next);
+                        if (next) {
+                          setForm({ ...form, recipient_name: "", recipient_whatsapp: "", recipient_email: "" });
+                        } else if (user) {
+                          setForm({
+                            ...form,
+                            recipient_name: user.name || "",
+                            recipient_whatsapp: user.whatsapp_number || "",
+                            recipient_email: user.email || "",
+                          });
+                        }
+                      }}
+                      className={`px-3 py-1 rounded-full font-bold cursor-pointer transition ${
+                        orderForOther ? "bg-[#E11D2E] text-white" : "bg-white border border-slate-300 text-slate-700"
+                      }`}
+                    >
+                      {orderForOther ? "Ya (Penerima Lain)" : "Untuk Diri Sendiri"}
+                    </button>
+                  </div>
+
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">Nama Penerima Layanan</label>
@@ -318,12 +375,30 @@ function OrderFormContent() {
                     </div>
                     <div>
                       <label className="block text-xs font-bold text-slate-700 mb-1">Kode Pos</label>
-                      <input
-                        required
-                        value={form.postal_code}
-                        onChange={(e) => setForm({ ...form, postal_code: e.target.value })}
-                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono-num"
-                      />
+                      <div className="flex gap-2">
+                        <input
+                          required
+                          value={form.postal_code}
+                          onChange={(e) => {
+                            setForm({ ...form, postal_code: e.target.value });
+                            setCoverageInfo(null);
+                          }}
+                          onBlur={(e) => checkPostalCoverage(e.target.value)}
+                          className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono-num"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => checkPostalCoverage(form.postal_code)}
+                          className="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer shrink-0"
+                        >
+                          Cek
+                        </button>
+                      </div>
+                      {coverageInfo && (
+                        <div className={`text-[11px] mt-1 font-semibold ${coverageInfo.covered ? "text-emerald-700" : "text-amber-700"}`}>
+                          {coverageInfo.covered ? `✓ ${coverageInfo.label}` : `⚠ ${coverageInfo.label}`}
+                        </div>
+                      )}
                     </div>
                   </div>
 

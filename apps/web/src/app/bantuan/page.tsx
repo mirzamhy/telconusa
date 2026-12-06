@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import CSWidget from "@/components/CSWidget";
+import TelcoNavbar from "@/components/TelcoNavbar";
 import { CRM_API, CustomerUser, getCustomerAuth } from "@/lib/auth";
 
 const QUICK_TOPICS = [
@@ -66,21 +67,8 @@ export default function BantuanPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="bg-white border-b border-slate-200 px-6 py-4">
-        <div className="max-w-6xl mx-auto flex items-center justify-between gap-4">
-          <Link href="/" className="flex items-center gap-3">
-            <img src="/brand/logos/telconusa-orbit-light.svg" alt="TelcoNusa" className="h-8 w-auto" />
-            <span className="px-2.5 py-0.5 rounded-full bg-rose-50 text-[#BE123C] text-[11px] font-bold">
-              Pusat Bantuan &amp; Layanan CS 24/7
-            </span>
-          </Link>
-          <div className="flex items-center gap-3 text-xs font-bold">
-            <Link href="/" className="text-slate-600 hover:text-[#E11D2E]">← Beranda</Link>
-            <Link href="/portal" className="px-3.5 py-2 rounded-xl bg-slate-900 text-white">MyTelcoNusa</Link>
-          </div>
-        </div>
-      </header>
+    <div className="min-h-screen bg-[#F7F8FA] text-slate-900">
+      <TelcoNavbar activeSegment="personal" />
 
       <main className="max-w-6xl mx-auto p-6 py-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <div className="lg:col-span-5 space-y-5">
