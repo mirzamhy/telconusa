@@ -1,0 +1,22 @@
+{% extends "dasar.html" %}
+{% import "_komponen.html" as k %}
+{% import "payroll/_slip.html" as s %}
+{% block sub %}Slip terbit setelah Finance mengabarkan gaji sudah ditransfer{% endblock %}
+{% block isi %}
+{% if d %}
+<div class="grid g-sisi rata-atas">
+  <section class="card tanpa-cetak"><div class="card-h"><h2>Slip saya</h2></div>
+    <div class="list">{% for r in daftar %}
+      <a class="row pilih-baris{% if r.payroll_karyawan_id == d.k.payroll_karyawan_id %} aktif{% endif %}" href="/slip-saya/{{ r.payroll_karyawan_id }}">
+        <span class="tile">{{ ikon('money') }}</span>
+        <div class="t"><b>{{ r.kode_periode }}</b><span>{{ tgl(r.periode_mulai) }}–{{ tgl(r.periode_akhir) }} · dibayar {{ tgl(r.tgl_transfer or r.tgl_bayar_rencana) }}</span></div>
+        <b class="kecil">{{ rupiah(r.gaji_bersih) }}</b></a>
+    {% endfor %}</div>
+    <button class="btn p sm penuh mt" type="button" onclick="window.print()">{{ ikon('unduh') }}Cetak atau simpan PDF</button>
+  </section>
+  {{ s.lembar(d.k, d.baris) }}
+</div>
+{% else %}
+<section class="card">{{ k.kosong('Belum ada slip yang terbit', 'Slip muncul setelah Finance mengirim kabar payroll.paid untuk periode Anda.', 'money', 'netral') }}</section>
+{% endif %}
+{% endblock %}

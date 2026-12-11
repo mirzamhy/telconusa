@@ -1,0 +1,53 @@
+{% extends "dasar.html" %}
+{% block sub %}Kode referral staf marketing/sales dan pemakaiannya{% endblock %}
+{% block isi %}
+<div class="grid g-21 rata-atas">
+  <section class="card">
+    <div class="card-h"><h2>Kode referral</h2></div>
+    {% if daftar %}
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Kode</th><th>Karyawan</th><th class="r">Pemakaian</th><th class="r">Bonus gaji</th><th>Status</th><th class="r">Aksi</th></tr></thead>
+      <tbody>{% for r in daftar %}
+        <tr>
+          <td><b>{{ r.kode }}</b></td>
+          <td>{{ r.nama_lengkap }} <span class="muted">{{ r.karyawan_id }}</span></td>
+          <td class="r">{{ r.dipakai }}</td>
+          <td class="r">{{ rupiah(r.bonus) }}</td>
+          <td>{% if r.is_aktif %}<span class="pil ok">aktif</span>{% else %}<span class="pil netral">nonaktif</span>{% endif %}</td>
+          <td class="r">
+            <form method="post" action="/referral/{{ r.kode }}/status">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <input type="hidden" name="aktif" value="{{ '0' if r.is_aktif else '1' }}">
+              <button class="tombol kecil" type="submit">{{ 'Nonaktifkan' if r.is_aktif else 'Aktifkan' }}</button>
+            </form>
+          </td>
+        </tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% else %}
+    <p class="muted">Belum ada kode referral. Buat dari formulir di samping.</p>
+    {% endif %}
+  </section>
+  <section class="card">
+    <div class="card-h"><h2>Buat kode</h2></div>
+    {% if kandidat %}
+    <form class="form-kolom" method="post" action="/referral">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Karyawan marketing/sales
+        <select class="pilihan" name="employee_code" required>
+          <option value="">Pilih karyawan...</option>
+          {% for k in kandidat %}<option value="{{ k.karyawan_id }}">{{ k.karyawan_id }} · {{ k.nama_lengkap }} ({{ k.nama_jabatan }})</option>{% endfor %}
+        </select>
+      </label>
+      <label>Kode khusus <span class="muted">(opsional)</span>
+        <input class="pilihan" name="custom_code" placeholder="NUSA-BUDI" pattern="[A-Za-z0-9-]{4,30}">
+      </label>
+      <button class="tombol" type="submit">Buat kode referral</button>
+    </form>
+    {% else %}
+    <p class="muted">Semua staf marketing/sales aktif sudah punya kode. Tambah karyawan dengan jabatan
+      Sales Executive, Sales Manager, atau Staf Marketing untuk membuat kode baru.</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,2059 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "API HRM TelkoNusa",
+    "description": "\nAPI modul HRM PT TelkoNusa Digital untuk kelompok CRM, SCM, dan Finance.\n\n1. Minta token di `POST /api/v1/auth/token` dengan client_id dan client_secret dari kelompok HRM.\n2. Kirim token di header `Authorization: Bearer <token>`.\n3. Event dikirim ke `POST /api/v1/events` dengan header `X-Event-Source` dan `X-Signature`.\n\nWaktu memakai ISO 8601 +07:00, uang dalam rupiah bulat.\n",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/v1/health": {
+      "get": {
+        "tags": [
+          "Lainnya"
+        ],
+        "summary": "Health",
+        "operationId": "health_api_v1_health_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Kesehatan"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/token": {
+      "post": {
+        "tags": [
+          "Token"
+        ],
+        "summary": "Buat Token",
+        "description": "Client credentials: kelompok lain menukar client_id + client_secret dengan JWT.",
+        "operationId": "buat_token_api_v1_auth_token_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TokenRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/employees/available": {
+      "get": {
+        "tags": [
+          "Karyawan"
+        ],
+        "summary": "Karyawan Tersedia",
+        "description": "Pekerja yang siap ditugaskan (dipanggil CRM). Syarat: aktif, terjadwal, tidak cuti atau alpa,\ntidak diskors, dan teknisi wajib punya sertifikat K3 ketinggian yang masih berlaku.",
+        "operationId": "karyawan_tersedia_api_v1_employees_available_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "role",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "KANTOR",
+                "TEKNISI",
+                "SUPPORT",
+                "GUDANG"
+              ],
+              "type": "string",
+              "title": "Role"
+            }
+          },
+          {
+            "name": "area",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "examples": [
+                "AREA-JKT-SEL"
+              ],
+              "title": "Area"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date"
+            }
+          },
+          {
+            "name": "shift",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "examples": [
+                "SFT-PAGI"
+              ],
+              "title": "Shift"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HalamanKaryawanTersedia"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/employees/{karyawan_id}": {
+      "get": {
+        "tags": [
+          "Karyawan"
+        ],
+        "summary": "Detail Karyawan",
+        "description": "Data dan status karyawan. Tanpa gaji, NIK, NPWP, BPJS, dan rekening.",
+        "operationId": "detail_karyawan_api_v1_employees__karyawan_id__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "karyawan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Karyawan Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Karyawan"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/employees/{karyawan_id}/payee": {
+      "get": {
+        "tags": [
+          "Karyawan"
+        ],
+        "summary": "Data Penerima Gaji",
+        "description": "Rekening penerima gaji. Hanya Finance yang punya scope ini.",
+        "operationId": "data_penerima_gaji_api_v1_employees__karyawan_id__payee_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "karyawan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Karyawan Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PenerimaGaji"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/employees/{karyawan_id}/approvers": {
+      "get": {
+        "tags": [
+          "Karyawan"
+        ],
+        "summary": "Rantai Penyetuju",
+        "description": "Rantai penyetuju sesuai matriks approval blueprint, sudah memperhitungkan delegasi.",
+        "operationId": "rantai_penyetuju_api_v1_employees__karyawan_id__approvers_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "karyawan_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Karyawan Id"
+            }
+          },
+          {
+            "name": "doc_type",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "CUTI",
+                "LEMBUR",
+                "PAYROLL",
+                "KARYAWAN_BARU",
+                "PURCHASE_ORDER",
+                "PEMBAYARAN_VENDOR",
+                "CREDIT_NOTE",
+                "DISKON_PENJUALAN",
+                "KONTRAK_B2B"
+              ],
+              "type": "string",
+              "title": "Doc Type"
+            }
+          },
+          {
+            "name": "amount",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Rupiah, persen (diskon), atau hari (cuti)",
+              "title": "Amount"
+            },
+            "description": "Rupiah, persen (diskon), atau hari (cuti)"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RantaiPenyetuju"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/departments": {
+      "get": {
+        "tags": [
+          "Karyawan"
+        ],
+        "summary": "Daftar Departemen",
+        "description": "Departemen dan kode pusat biaya (dipanggil Finance).",
+        "operationId": "daftar_departemen_api_v1_departments_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 20,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HalamanDepartemen"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/attendance": {
+      "get": {
+        "tags": [
+          "Karyawan"
+        ],
+        "summary": "Status Kehadiran",
+        "description": "Status kehadiran karyawan pada satu tanggal (dipanggil CRM).",
+        "operationId": "status_kehadiran_api_v1_attendance_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "employee_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Employee Id"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Kehadiran"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/payroll-runs/{kode}/summary": {
+      "get": {
+        "tags": [
+          "Payroll"
+        ],
+        "summary": "Ringkasan Payroll",
+        "description": "Ringkasan payroll per pusat biaya, tanpa gaji per orang. Baru tersedia setelah disetujui Manajer HR.",
+        "operationId": "ringkasan_payroll_api_v1_payroll_runs__kode__summary_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kode"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RingkasanPayroll"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/payroll-runs/{kode}/approval": {
+      "post": {
+        "tags": [
+          "Payroll"
+        ],
+        "summary": "Keputusan Finance",
+        "description": "Keputusan Manajer Keuangan atas payroll. Kirim ulang dengan Idempotency-Key yang sama\nakan mendapat jawaban yang sama tanpa mencatat persetujuan dua kali.",
+        "operationId": "keputusan_finance_api_v1_payroll_runs__kode__approval_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "kode",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Kode"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Idempotency-Key"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeputusanFinance"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HasilKeputusan"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        }
+      }
+    },
+    "/api/v1/events": {
+      "post": {
+        "tags": [
+          "Event"
+        ],
+        "summary": "Terima Event",
+        "description": "Webhook untuk event dari kelompok lain. Body ditandatangani HMAC dengan secret webhook masing-masing.\nevent_id yang sama hanya diproses sekali.",
+        "operationId": "terima_event_api_v1_events_post",
+        "parameters": [
+          {
+            "name": "x-event-source",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "CRM, SCM, atau FINANCE",
+              "default": "",
+              "title": "X-Event-Source"
+            },
+            "description": "CRM, SCM, atau FINANCE"
+          },
+          {
+            "name": "x-signature",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "sha256=<HMAC SHA-256 dari body>",
+              "title": "X-Signature"
+            },
+            "description": "sha256=<HMAC SHA-256 dari body>"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BalasanEvent"
+                }
+              }
+            }
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Unauthorized"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Conflict"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Galat"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "properties": {
+                  "event_id": {
+                    "examples": [
+                      "evt_fin_000123"
+                    ],
+                    "title": "Event Id",
+                    "type": "string"
+                  },
+                  "event_type": {
+                    "examples": [
+                      "payroll.paid"
+                    ],
+                    "title": "Event Type",
+                    "type": "string"
+                  },
+                  "version": {
+                    "default": 1,
+                    "title": "Version",
+                    "type": "integer"
+                  },
+                  "occurred_at": {
+                    "anyOf": [
+                      {
+                        "format": "date-time",
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Occurred At"
+                  },
+                  "source": {
+                    "examples": [
+                      "finance"
+                    ],
+                    "title": "Source",
+                    "type": "string"
+                  },
+                  "correlation_id": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "title": "Correlation Id"
+                  },
+                  "data": {
+                    "additionalProperties": true,
+                    "title": "Data",
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "event_id",
+                  "event_type",
+                  "source",
+                  "data"
+                ],
+                "title": "EventMasuk",
+                "type": "object"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "BalasanEvent": {
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "title": "Event Id"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DIPROSES",
+              "DIABAIKAN",
+              "DUPLICATE"
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "event_id",
+          "status"
+        ],
+        "title": "BalasanEvent"
+      },
+      "Departemen": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "cost_center": {
+            "type": "string",
+            "title": "Cost Center"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "cost_center"
+        ],
+        "title": "Departemen"
+      },
+      "DepartemenAktif": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "cost_center": {
+            "type": "string",
+            "title": "Cost Center"
+          },
+          "active_employees": {
+            "type": "integer",
+            "title": "Active Employees"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "cost_center",
+          "active_employees"
+        ],
+        "title": "DepartemenAktif"
+      },
+      "Galat": {
+        "properties": {
+          "error": {
+            "$ref": "#/components/schemas/IsiGalat"
+          }
+        },
+        "type": "object",
+        "required": [
+          "error"
+        ],
+        "title": "Galat"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HalamanDepartemen": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/DepartemenAktif"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "page",
+          "limit",
+          "total"
+        ],
+        "title": "HalamanDepartemen"
+      },
+      "HalamanKaryawanTersedia": {
+        "properties": {
+          "data": {
+            "items": {
+              "$ref": "#/components/schemas/KaryawanTersedia"
+            },
+            "type": "array",
+            "title": "Data"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          }
+        },
+        "type": "object",
+        "required": [
+          "data",
+          "page",
+          "limit",
+          "total"
+        ],
+        "title": "HalamanKaryawanTersedia"
+      },
+      "HasilKeputusan": {
+        "properties": {
+          "payroll_run_id": {
+            "type": "string",
+            "title": "Payroll Run Id"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "APPROVED",
+              "REJECTED"
+            ],
+            "title": "Decision"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "correlation_id": {
+            "type": "string",
+            "title": "Correlation Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "payroll_run_id",
+          "decision",
+          "status",
+          "correlation_id"
+        ],
+        "title": "HasilKeputusan"
+      },
+      "IsiGalat": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          },
+          "details": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Details",
+            "default": {}
+          },
+          "correlation_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Correlation Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "IsiGalat"
+      },
+      "Jabatan": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "work_group": {
+            "type": "string",
+            "enum": [
+              "KANTOR",
+              "TEKNISI",
+              "SUPPORT",
+              "GUDANG"
+            ],
+            "title": "Work Group"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "work_group"
+        ],
+        "title": "Jabatan"
+      },
+      "Karyawan": {
+        "properties": {
+          "employee_id": {
+            "type": "string",
+            "title": "Employee Id",
+            "examples": [
+              "EMP-0042"
+            ]
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "department": {
+            "$ref": "#/components/schemas/Departemen"
+          },
+          "position": {
+            "$ref": "#/components/schemas/Jabatan"
+          },
+          "area_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Code"
+          },
+          "manager_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Manager Id"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "hire_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Hire Date"
+          },
+          "end_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Date"
+          }
+        },
+        "type": "object",
+        "required": [
+          "employee_id",
+          "name",
+          "department",
+          "position",
+          "area_code",
+          "manager_id",
+          "email",
+          "phone",
+          "status",
+          "hire_date",
+          "end_date"
+        ],
+        "title": "Karyawan"
+      },
+      "KaryawanTersedia": {
+        "properties": {
+          "employee_id": {
+            "type": "string",
+            "title": "Employee Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "position": {
+            "type": "string",
+            "title": "Position"
+          },
+          "area_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Area Code"
+          },
+          "shift_code": {
+            "type": "string",
+            "title": "Shift Code"
+          },
+          "first_location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Location"
+          },
+          "certificates": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Certificates"
+          }
+        },
+        "type": "object",
+        "required": [
+          "employee_id",
+          "name",
+          "position",
+          "area_code",
+          "shift_code",
+          "first_location",
+          "certificates"
+        ],
+        "title": "KaryawanTersedia"
+      },
+      "Kehadiran": {
+        "properties": {
+          "employee_id": {
+            "type": "string",
+            "title": "Employee Id"
+          },
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status",
+            "description": "Status absensi, BELUM_ABSEN, atau TIDAK_TERJADWAL"
+          },
+          "shift_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shift Code"
+          },
+          "check_in": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check In"
+          },
+          "check_out": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Check Out"
+          },
+          "location_valid": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Location Valid"
+          }
+        },
+        "type": "object",
+        "required": [
+          "employee_id",
+          "date",
+          "status",
+          "shift_code",
+          "check_in",
+          "check_out",
+          "location_valid"
+        ],
+        "title": "Kehadiran"
+      },
+      "KeputusanFinance": {
+        "properties": {
+          "decision": {
+            "type": "string",
+            "enum": [
+              "APPROVED",
+              "REJECTED"
+            ],
+            "title": "Decision"
+          },
+          "approver_id": {
+            "type": "string",
+            "title": "Approver Id",
+            "examples": [
+              "EMP-0004"
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note",
+            "description": "Wajib diisi kalau REJECTED"
+          },
+          "journal_ref": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Journal Ref",
+            "examples": [
+              "JV-2026-11-0099"
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "decision",
+          "approver_id"
+        ],
+        "title": "KeputusanFinance"
+      },
+      "Kesehatan": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "module": {
+            "type": "string",
+            "title": "Module"
+          },
+          "database": {
+            "type": "string",
+            "title": "Database"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "module",
+          "database"
+        ],
+        "title": "Kesehatan"
+      },
+      "LangkahPenyetuju": {
+        "properties": {
+          "step": {
+            "type": "integer",
+            "title": "Step"
+          },
+          "employee_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Employee Id"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          },
+          "on_behalf_of": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "On Behalf Of",
+            "description": "Diisi kalau penyetuju asli sedang mendelegasikan"
+          },
+          "due_in_working_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Due In Working Days"
+          },
+          "auto_approved": {
+            "type": "boolean",
+            "title": "Auto Approved"
+          }
+        },
+        "type": "object",
+        "required": [
+          "step",
+          "employee_id",
+          "name",
+          "position",
+          "on_behalf_of",
+          "due_in_working_days",
+          "auto_approved"
+        ],
+        "title": "LangkahPenyetuju"
+      },
+      "PenerimaGaji": {
+        "properties": {
+          "employee_id": {
+            "type": "string",
+            "title": "Employee Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "bank_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bank Name"
+          },
+          "account_number": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Number"
+          },
+          "cost_center": {
+            "type": "string",
+            "title": "Cost Center"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "employee_id",
+          "name",
+          "bank_name",
+          "account_number",
+          "cost_center",
+          "status"
+        ],
+        "title": "PenerimaGaji"
+      },
+      "PusatBiaya": {
+        "properties": {
+          "cost_center": {
+            "type": "string",
+            "title": "Cost Center"
+          },
+          "headcount": {
+            "type": "integer",
+            "title": "Headcount"
+          },
+          "gross": {
+            "type": "integer",
+            "title": "Gross"
+          },
+          "employer_bpjs": {
+            "type": "integer",
+            "title": "Employer Bpjs"
+          },
+          "employee_bpjs": {
+            "type": "integer",
+            "title": "Employee Bpjs"
+          },
+          "pph21": {
+            "type": "integer",
+            "title": "Pph21"
+          },
+          "other_deductions": {
+            "type": "integer",
+            "title": "Other Deductions"
+          },
+          "net_pay": {
+            "type": "integer",
+            "title": "Net Pay"
+          },
+          "total_cost": {
+            "type": "integer",
+            "title": "Total Cost"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cost_center",
+          "headcount",
+          "gross",
+          "employer_bpjs",
+          "employee_bpjs",
+          "pph21",
+          "other_deductions",
+          "net_pay",
+          "total_cost"
+        ],
+        "title": "PusatBiaya"
+      },
+      "RantaiPenyetuju": {
+        "properties": {
+          "employee_id": {
+            "type": "string",
+            "title": "Employee Id"
+          },
+          "doc_type": {
+            "type": "string",
+            "enum": [
+              "CUTI",
+              "LEMBUR",
+              "PAYROLL",
+              "KARYAWAN_BARU",
+              "PURCHASE_ORDER",
+              "PEMBAYARAN_VENDOR",
+              "CREDIT_NOTE",
+              "DISKON_PENJUALAN",
+              "KONTRAK_B2B"
+            ],
+            "title": "Doc Type"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "approvers": {
+            "items": {
+              "$ref": "#/components/schemas/LangkahPenyetuju"
+            },
+            "type": "array",
+            "title": "Approvers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "employee_id",
+          "doc_type",
+          "amount",
+          "approvers"
+        ],
+        "title": "RantaiPenyetuju"
+      },
+      "RingkasanPayroll": {
+        "properties": {
+          "payroll_run_id": {
+            "type": "string",
+            "title": "Payroll Run Id",
+            "examples": [
+              "PAY-2026-11"
+            ]
+          },
+          "period_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Period Start"
+          },
+          "period_end": {
+            "type": "string",
+            "format": "date",
+            "title": "Period End"
+          },
+          "pay_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Pay Date"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "currency": {
+            "type": "string",
+            "const": "IDR",
+            "title": "Currency",
+            "default": "IDR"
+          },
+          "cost_centers": {
+            "items": {
+              "$ref": "#/components/schemas/PusatBiaya"
+            },
+            "type": "array",
+            "title": "Cost Centers"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/TotalPayroll"
+          }
+        },
+        "type": "object",
+        "required": [
+          "payroll_run_id",
+          "period_start",
+          "period_end",
+          "pay_date",
+          "status",
+          "cost_centers",
+          "totals"
+        ],
+        "title": "RingkasanPayroll"
+      },
+      "TokenRequest": {
+        "properties": {
+          "grant_type": {
+            "type": "string",
+            "const": "client_credentials",
+            "title": "Grant Type"
+          },
+          "client_id": {
+            "type": "string",
+            "title": "Client Id",
+            "examples": [
+              "SCM"
+            ]
+          },
+          "client_secret": {
+            "type": "string",
+            "title": "Client Secret"
+          }
+        },
+        "type": "object",
+        "required": [
+          "grant_type",
+          "client_id",
+          "client_secret"
+        ],
+        "title": "TokenRequest"
+      },
+      "TokenResponse": {
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "title": "Access Token"
+          },
+          "token_type": {
+            "type": "string",
+            "const": "Bearer",
+            "title": "Token Type",
+            "default": "Bearer"
+          },
+          "expires_in": {
+            "type": "integer",
+            "title": "Expires In"
+          },
+          "scope": {
+            "type": "string",
+            "title": "Scope"
+          }
+        },
+        "type": "object",
+        "required": [
+          "access_token",
+          "expires_in",
+          "scope"
+        ],
+        "title": "TokenResponse"
+      },
+      "TotalPayroll": {
+        "properties": {
+          "headcount": {
+            "type": "integer",
+            "title": "Headcount"
+          },
+          "gross": {
+            "type": "integer",
+            "title": "Gross"
+          },
+          "employer_bpjs": {
+            "type": "integer",
+            "title": "Employer Bpjs"
+          },
+          "employee_bpjs": {
+            "type": "integer",
+            "title": "Employee Bpjs"
+          },
+          "pph21": {
+            "type": "integer",
+            "title": "Pph21"
+          },
+          "net_pay": {
+            "type": "integer",
+            "title": "Net Pay"
+          },
+          "total_cost": {
+            "type": "integer",
+            "title": "Total Cost"
+          }
+        },
+        "type": "object",
+        "required": [
+          "headcount",
+          "gross",
+          "employer_bpjs",
+          "employee_bpjs",
+          "pph21",
+          "net_pay",
+          "total_cost"
+        ],
+        "title": "TotalPayroll"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

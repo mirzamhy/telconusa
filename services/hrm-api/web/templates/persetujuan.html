@@ -1,0 +1,97 @@
+{% extends "dasar.html" %}
+{% import "_komponen.html" as k %}
+{% block sub %}Cuti, izin, dan lembur dari tim yang menunggu keputusan Anda{% endblock %}
+{% block isi %}
+{% set total_putus = ringkas.setuju + ringkas.tolak %}
+<div class="grid k4">
+  {{ k.kpi('Menunggu keputusan', 'check', jumlah.semua, '',
+      k.tren('w', 'terlama ' ~ tgl(antrean[0].diajukan)) if antrean and saring == 'semua' else (k.tren('up', 'Beres') if not jumlah.semua else ''),
+      'diurutkan dari yang paling lama') }}
+  {{ k.kpi('Cuti & izin', 'leave', jumlah.cuti, '', '', 'lebih dari 3 hari lanjut ke Manajer HR') }}
+  {{ k.kpi('Lembur', 'clock', jumlah.lembur, '', '', 'cukup disetujui atasan') }}
+  {{ k.kpi('Diputuskan bulan ini', 'doc', total_putus, '', '', ringkas.setuju ~ ' disetujui, ' ~ ringkas.tolak ~ ' ditolak',
+      k.segs([(ringkas.setuju, 'var(--ok)'), (ringkas.tolak, 'var(--bad)')]) if total_putus else '') }}
+</div>
+
+<div class="grid g-21 rata-atas">
+  <section class="card">
+    <div class="toolbar"><h2>Antrean</h2>
+      <nav class="seg" aria-label="Saring pengajuan">{% for kunci, label in saringan.items() %}
+        <a href="/persetujuan?f={{ kunci }}" aria-current="{{ 'true' if saring == kunci else 'false' }}">{{ label }}<span class="n">{{ jumlah[kunci] }}</span></a>
+      {% endfor %}</nav>
+    </div>
+
+    {% for a in antrean %}
+    <article class="aju" id="{{ a.jenis }}-{{ a.id }}">
+      <div class="aju-h">{{ k.av(a.nama, a.karyawan_id, 'lg') }}
+        <div class="t"><b>{{ a.nama }}</b><span>{{ a.jabatan }} · diajukan {{ tgl(a.diajukan) }} {{ jam(a.diajukan) }}</span></div>
+        {% if a.jenis == 'lembur' %}{{ k.pil('bad' if a.darurat else 'sky', 'Lembur darurat' if a.darurat else 'Lembur') }}{% else %}{{ k.pil('leave', a.judul.rsplit(' ', 2)[0]) }}{% endif %}
+      </div>
+
+      <div class="aju-d">
+        <div class="angka-kotak"><span>Tanggal</span><b>{{ hari_singkat(a.tanggal) }}, {{ tgl(a.tanggal) }}{% if a.sampai != a.tanggal %} – {{ tgl(a.sampai) }}{% endif %}</b>
+          <small>{% if a.jenis == 'lembur' %}{{ jam(a.jam_mulai) }}–{{ jam(a.jam_selesai) }}{% else %}{{ a.tanggal.year }}{% endif %}</small></div>
+        <div class="angka-kotak"><span>Durasi</span><b>{{ angka(a.nilai) }} {{ 'jam' if a.jenis == 'lembur' else 'hari' }}</b>
+          <small>{% if a.jenis == 'lembur' %}{{ a.tiket_id or 'tanpa tiket' }}{% elif a.rantai|length > 1 %}2 tahap persetujuan{% else %}cukup persetujuan Anda{% endif %}</small></div>
+        <div class="angka-kotak"><span>Alasan</span><b class="alasan">{{ a.alasan or '–' }}</b>
+          <small>{% if a.perlu_dokumen %}{{ 'dokumen terlampir' if a.dokumen_url else 'dokumen belum dilampirkan' }}{% elif a.jenis == 'lembur' %}lembur disetujui bulan ini {{ angka(a.lembur_bulan) }} jam{% else %}tanpa dokumen{% endif %}</small></div>
+      </div>
+
+      {% if a.saldo %}{% set sisa_baru = a.saldo.sisa - a.nilai %}
+      <div class="saldo">
+        <span>Sisa {{ a.judul.rsplit(' ', 2)[0]|lower }} {{ a.tanggal.year }}</span>
+        <div class="meter"><i style="width:{{ (a.saldo.sisa / a.saldo.hak_hari * 100) if a.saldo.hak_hari else 0 }}%;background:{{ 'var(--bad)' if sisa_baru < 0 else 'var(--primary)' }}"></i></div>
+        <b>{{ angka(a.saldo.sisa) }} → {{ angka(sisa_baru) }} hari</b>
+      </div>
+      {% elif a.jenis == 'cuti' and a.kode_jenis == 'TAHUNAN' %}
+      <div class="note warn">{{ ikon('alert') }}<span>Saldo cuti {{ a.tanggal.year }} belum diatur Staf HR, jadi pengajuan ini belum bisa disetujui.</span></div>
+      {% endif %}
+
+      {% if a.rantai|length > 1 %}
+      <div class="note">{{ ikon('info') }}<span>Lebih dari 3 hari. Setelah Anda setujui, pengajuan lanjut ke <b>{{ a.rantai[1].nama_penyetuju }}</b> ({{ a.rantai[1].jabatan }}) sebelum berlaku.</span></div>
+      {% endif %}
+      {% if a.atas_nama_id %}<div class="note">{{ ikon('info') }}<span>Anda memutuskan atas nama {{ a.atas_nama_id }} karena delegasi sedang aktif.</span></div>{% endif %}
+      {% for b in a.bentrok %}
+      <div class="note warn">{{ ikon('team') }}<span>{{ b.nama }} juga {{ 'cuti' if b.status_pengajuan == 'DISETUJUI' else 'mengajukan cuti' }} {{ tgl(b.tgl_mulai) }}{% if b.tgl_akhir != b.tgl_mulai %}–{{ tgl(b.tgl_akhir) }}{% endif %}. Pastikan shift tetap tertutup.</span></div>
+      {% endfor %}
+
+      <div class="aju-a">
+        <form method="post" action="/persetujuan/{{ a.jenis }}/{{ a.id }}" data-sibuk>
+          <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="keputusan" value="setuju">
+          <button class="btn ok sm">{{ ikon('ok') }}{{ 'Setujui tahap 1' if a.rantai|length > 1 else 'Setujui' }}</button>
+        </form>
+        <details class="tolak"><summary class="btn g sm">Tolak</summary>
+          <form method="post" action="/persetujuan/{{ a.jenis }}/{{ a.id }}" data-sibuk>
+            <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="keputusan" value="tolak">
+            <label class="sr" for="alasan-{{ a.jenis }}-{{ a.id }}">Alasan penolakan</label>
+            <textarea id="alasan-{{ a.jenis }}-{{ a.id }}" name="catatan" rows="2" maxlength="500" required placeholder="Alasan penolakan, dibaca oleh {{ a.nama.split(' ')[0] }}"></textarea>
+            <button class="btn s sm tolak-b">Kirim penolakan</button>
+          </form>
+        </details>
+      </div>
+    </article>
+    {% else %}
+      {{ k.kosong('Semua pengajuan sudah diputuskan', 'Pengajuan baru dari tim akan muncul di sini.') }}
+    {% endfor %}
+  </section>
+
+  <div class="grid">
+    <section class="card"><div class="card-h"><h2>Keputusan terakhir Anda</h2></div>
+      {% if riwayat %}<div class="list">{% for r in riwayat %}
+        <div class="row">{{ k.av(r.nama, r.karyawan_id, 'sm') }}
+          <div class="t"><b>{{ r.nama.split(' ')[:2]|join(' ') }} · {{ r.judul }}</b>
+            <span>{{ tgl(r.tanggal) }}{% if r.sampai != r.tanggal %}–{{ tgl(r.sampai) }}{% endif %}{% if r.waktu_keputusan %} · diputuskan {{ tgl(r.waktu_keputusan) }}{% endif %}{% if r.catatan %} · {{ r.catatan }}{% endif %}</span></div>
+          {% if r.keputusan == 'DITOLAK' %}{{ k.pil('bad', 'Ditolak') }}{% elif r.status_sekarang == 'DISETUJUI_TAHAP_1' %}{{ k.pil('warn', 'Tahap 2') }}{% else %}{{ k.pil('ok', 'Disetujui') }}{% endif %}</div>
+      {% endfor %}</div>
+      {% else %}{{ k.kosong('Belum ada keputusan', 'Keputusan yang Anda ambil tercatat di sini.', 'doc', 'netral') }}{% endif %}
+    </section>
+
+    <section class="card"><div class="card-h"><h2>Aturan persetujuan</h2></div>
+      <div class="req"><span class="tile">{{ ikon('leave') }}</span><span class="t">Cuti sampai 3 hari<small>cukup atasan langsung, saldo langsung dipotong</small></span></div>
+      <div class="req"><span class="tile">{{ ikon('users') }}</span><span class="t">Cuti lebih dari 3 hari<small>atasan, lalu Manajer HR</small></span></div>
+      <div class="req"><span class="tile">{{ ikon('clock') }}</span><span class="t">Lembur<small>atasan langsung; darurat P1 wajib nomor tiket</small></span></div>
+      <div class="faint kecil mt-s">Penyetuju ditentukan matriks approval di database, termasuk delegasi saat atasan cuti. Penolakan wajib disertai alasan.</div>
+    </section>
+  </div>
+</div>
+{% endblock %}

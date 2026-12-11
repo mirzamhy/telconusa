@@ -16,6 +16,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/assets", label: "Aset ONT", roles: ["DIRECTOR", "SCM_MANAGER", "WAREHOUSE_STAFF"] },
   { href: "/catalog", label: "Katalog", roles: READ },
   { href: "/audit", label: "Audit", roles: ["DIRECTOR", "SCM_MANAGER"] },
+  { href: "/settings", label: "Koneksi Layanan", roles: ["DIRECTOR", "SCM_MANAGER"] },
 ];
 
 export function navFor(role: string | undefined): NavItem[] {

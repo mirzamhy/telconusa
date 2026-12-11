@@ -123,3 +123,33 @@ def test_released_stock_serves_a_waiting_request(client, auth, send, seeded_db, 
     assert status(seeded_db, "TKT-000002") == "READY_TO_ISSUE"
     ready_tickets = [data["ticket_code"] for _, data in events_of("stockrequest.ready")]
     assert ready_tickets == ["TKT-000001", "TKT-000002"]
+
+
+def test_cancel_publishes_stockrequest_cancelled(client, auth, create_request, events_of, validate_event):
+    no = create_request()
+
+    assert cancel(client, auth, no).status_code == 200
+
+    (event_type, data), = events_of("stockrequest.cancelled")
+    assert event_type == "stockrequest.cancelled"
+    assert set(data) == {"stock_request_no", "ticket_code", "status", "reason", "cancelled_at"}
+    assert data["stock_request_no"] == no
+    assert data["ticket_code"] == "TKT-000001"
+    assert data["status"] == "CANCELLED"
+    assert data["reason"] == "MANUAL"
+    assert data["cancelled_at"].endswith("+07:00")
+    validate_event("stockrequest.cancelled", data)
+
+
+def test_expiry_publishes_stockrequest_cancelled_with_the_expiry_reason(
+    create_request, session_factory, frozen_clock, events_of
+):
+    no = create_request()
+
+    frozen_clock.advance(hours=73)
+    assert run_job_once("stock.expire_reservations", session_factory) == [no]
+
+    (_, data), = events_of("stockrequest.cancelled")
+    assert data["stock_request_no"] == no
+    assert data["status"] == "CANCELLED"
+    assert data["reason"] == "RESERVATION_EXPIRED"

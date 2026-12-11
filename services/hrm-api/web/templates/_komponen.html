@@ -1,0 +1,36 @@
+{% macro pil(kelas, teks) %}<span class="pill {{ kelas }}"><i></i>{{ teks }}</span>{% endmacro %}
+
+{% macro pil_status(kode) %}{% set s = status(kode) %}{{ pil(s[0], s[1]) }}{% endmacro %}
+
+{% macro av(nama, kunci, ukuran='') %}<span class="av {{ ukuran }}" style="--c:var(--lane-{{ lajur(kunci) }})" aria-hidden="true">{{ inisial(nama) }}</span>{% endmacro %}
+
+{% macro kosong(judul, teks, ikon_nama='ok', kelas='') %}<div class="empty {{ kelas }}"><span class="ic">{{ ikon(ikon_nama) }}</span><b>{{ judul }}</b><span>{{ teks }}</span></div>{% endmacro %}
+
+{# Judul kartu dengan tautan "Lihat semua" di kanan. #}
+{% macro kartu_h(judul, tautan=None, label='Lihat semua') %}<div class="card-h"><h2>{{ judul }}</h2><span class="sp"></span>{% if tautan %}<a class="link" href="{{ tautan }}">{{ label }}{{ ikon('chev') }}</a>{% endif %}</div>{% endmacro %}
+
+{# Chip tren: kelas up | down | n | w | '' (abu-abu). arah: 'naik' atau 'turun' untuk panah. #}
+{% macro tren(kelas, teks, arah=None) %}<span class="tren {{ kelas }}">{% if arah %}{{ ikon(arah) }}{% endif %}{{ teks }}</span>{% endmacro %}
+
+{% macro meter(persen, warna='var(--primary)') %}<div class="meter"><i style="width:{{ [[persen, 0]|max, 100]|min }}%;background:{{ warna }}"></i></div>{% endmacro %}
+
+{# isi: daftar (nilai, warna). Bagian bernilai 0 tidak digambar. #}
+{% macro segs(isi) %}<div class="segs">{% for v, w in isi if v %}<i style="flex:{{ v }};background:{{ w }}"></i>{% endfor %}</div>{% endmacro %}
+
+{# Kartu KPI. `nilai` boleh berisi <small> untuk satuan. `kaki_viz` diisi meter/segs. #}
+{% macro kpi(label, ikon_nama, nilai, satuan='', chip='', kaki='', kaki_viz='', kelas_nilai='') %}
+<section class="card kpi"><div class="kpi-h"><span class="lbl">{{ label }}</span></div>
+  <div class="kpi-v"><span class="tile">{{ ikon(ikon_nama) }}</span><b class="{{ kelas_nilai }}">{{ nilai }}{% if satuan %}<small>{{ satuan }}</small>{% endif %}</b>{{ chip }}</div>
+  <div class="kpi-f">{{ kaki_viz }}<span>{{ kaki }}</span></div></section>
+{% endmacro %}
+
+{% macro hbar(label, nilai, maks, warna='var(--primary)', satuan='') %}<div class="hbar"><span>{{ label }}</span>{{ meter((nilai / maks * 100) if maks else 0, warna) }}<b>{{ angka(nilai) }}{% if satuan %}<small> {{ satuan }}</small>{% endif %}</b></div>{% endmacro %}
+
+{# Donut kehadiran: d berisi hadir, terlambat, cuti, belum. #}
+{% macro donut_hadir(d, ukuran=150, tebal=16) %}
+<div class="donut-wrap">{{ donut([(d.hadir, 'var(--primary)'), (d.terlambat, 'var(--warn)'), (d.cuti, 'var(--leave)'), (d.belum, 'var(--line-strong)')], d.total, 'Karyawan', ukuran, tebal) }}
+  <div class="dleg"><div style="--c:var(--primary)">Hadir<b>{{ d.hadir }}</b></div><div style="--c:var(--warn)">Terlambat<b>{{ d.terlambat }}</b></div><div style="--c:var(--leave)">Cuti, izin, sakit<b>{{ d.cuti }}</b></div><div style="--c:var(--line-strong)">Belum absen<b>{{ d.belum }}</b></div></div></div>
+{% endmacro %}
+
+{# Chip tren dibanding periode sebelumnya. naik_baik=False untuk biaya (naik = merah). #}
+{% macro tren_lalu(baru, lama, naik_baik=True) %}{% set s = selisih(baru, lama, naik_baik) %}{% if s %}{{ tren(s[0], s[1], s[2]) }}{% endif %}{% endmacro %}

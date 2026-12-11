@@ -1,0 +1,34 @@
+{% extends "dasar.html" %}
+{% import "_komponen.html" as k %}
+{% block sub %}Komponen pendapatan, potongan, dan beban perusahaan beserta rumusnya{% endblock %}
+{% block isi %}
+{% set JENIS = {'PENDAPATAN': ('ok', 'Pendapatan'), 'POTONGAN': ('bad', 'Potongan'), 'BEBAN_PERUSAHAAN': ('info', 'Beban perusahaan')} %}
+{% set RUMUS = {
+  'GAJI_POKOK': 'Nilai bulanan dari data karyawan', 'TUNJ_JABATAN': 'Nilai bulanan dari jabatan',
+  'TRANSPORT_MAKAN': 'Rp' ~ angka(aturan.TRANSPORT_HARIAN) ~ ' x hari hadir tepat waktu',
+  'LEMBUR': 'Upah / ' ~ aturan.JAM_PER_BULAN ~ ' per jam. Hari kerja: jam pertama 1,5x, berikutnya 2x. Libur: 2x',
+  'KOMISI': 'Ditarik dari Finance (GET /commissions)', 'BONUS': 'Dari penilaian kinerja', 'THR': '1 bulan upah setelah 12 bulan kerja',
+  'BPJS_KES_KRY': '1% x upah, batas upah ' ~ rupiah(aturan.BATAS_BPJS_KES), 'JHT_KRY': '2% x upah',
+  'JP_KRY': '1% x upah, batas upah ' ~ rupiah(aturan.BATAS_JP), 'PPH21': 'TER x (bruto + BPJS Kes perusahaan + JKK + JKM)',
+  'POT_ABSENSI': 'Upah harian x hari alpa', 'POT_PINJAMAN': 'Ditarik dari Finance (GET /employee-loans)',
+  'TARIK_KOMISI': 'Komisi ditarik kalau pelanggan berhenti dalam 90 hari',
+  'BPJS_KES_PRSH': '4% x upah, batas ' ~ rupiah(aturan.BATAS_BPJS_KES), 'JHT_PRSH': '3,7% x upah',
+  'JP_PRSH': '2% x upah, batas ' ~ rupiah(aturan.BATAS_JP), 'JKK': '0,24% x upah', 'JKM': '0,3% x upah'} %}
+<div class="grid k4">
+  {% for kode, v in JENIS.items() %}{% set label = v[1] %}{% set isi = komponen|selectattr('jenis_komponen', 'equalto', kode)|list %}
+    {{ k.kpi(label, 'slider', isi|length, 'komponen', '', isi|selectattr('tetap')|list|length ~ ' tetap, ' ~ isi|rejectattr('tetap')|list|length ~ ' tidak tetap') }}
+  {% endfor %}
+  {{ k.kpi('Dasar PPh 21', 'doc', komponen|selectattr('masuk_dasar_pph21')|list|length, 'komponen', '', 'ikut dihitung sebagai dasar TER') }}
+</div>
+<section class="card">
+  <div class="toolbar"><h2>Komponen gaji</h2><span class="faint kecil">Upah = gaji pokok + tunjangan jabatan. Tarif dan batas adalah nilai simulasi sesuai blueprint.</span></div>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>Kode</th><th>Komponen</th><th>Jenis</th><th>Sumber</th><th>Rumus</th><th>Dasar PPh 21</th><th class="r">Dipakai</th></tr></thead>
+    <tbody>{% for r in komponen %}
+      <tr><td class="code">{{ r.kode_komponen }}</td><td class="tebal">{{ r.nama_komponen }}<div class="faint kecil">{{ 'tetap' if r.tetap else 'tidak tetap' }}</div></td>
+        <td>{{ k.pil(JENIS[r.jenis_komponen][0], JENIS[r.jenis_komponen][1]) }}</td>
+        <td>{{ r.sumber_komponen|capitalize }}</td><td class="muted wrap">{{ RUMUS.get(r.kode_komponen, '–') }}</td>
+        <td>{{ 'Ya' if r.masuk_dasar_pph21 else '–' }}</td><td class="r">{{ r.dipakai }}×</td></tr>
+    {% endfor %}</tbody></table></div>
+</section>
+{% endblock %}

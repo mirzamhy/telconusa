@@ -1,0 +1,76 @@
+{% extends "dasar.html" %}
+{% import "_komponen.html" as k %}
+{% block judul %}Selamat {{ salam() }}, {{ pengguna.nama.split(' ')[0] }}{% endblock %}
+{% block isi %}
+{% set siap = periode and periode.status_periode == 'CALCULATED' %}
+<div class="grid k4">
+  {% if siap %}
+    {{ k.kpi('Payroll menunggu Anda', 'money', jt(ringkas.biaya), 'jt', k.tren('w', periode.kode_periode), 'biaya perusahaan, ' ~ ringkas.orang ~ ' karyawan') }}
+  {% else %}
+    {{ k.kpi('Payroll berjalan', 'money', jt(ringkas.biaya) if ringkas else '–', 'jt' if ringkas else '', k.pil_status(periode.status_periode) if periode else '', periode.kode_periode if periode else 'belum ada periode') }}
+  {% endif %}
+  {{ k.kpi('Keputusan menunggu', 'check', jumlah_keputusan, '', k.tren('w', 'perlu Anda') if jumlah_keputusan else k.tren('up', 'Beres'), 'payroll dan cuti tahap 2') }}
+  {{ k.kpi('Kontrak berakhir ≤ 60 hari', 'doc', kontrak|length, '',
+      k.tren('down' if kontrak[0].sisa_hari <= 14 else 'w', kontrak[0].sisa_hari ~ ' hari', 'turun') if kontrak else '',
+      kontrak|map(attribute='nama')|map('truncate', 14, True, '')|join(', ') if kontrak else 'tidak ada kontrak yang habis') }}
+  {{ k.kpi('Event integrasi gagal', 'link', gagal.total, '',
+      k.tren('down', kode_galat(gagal.galat), 'turun') if gagal.total else k.tren('up', 'Semua terkirim'),
+      (gagal.dicoba ~ ' dicoba ulang, ' ~ gagal.berhenti ~ ' berhenti') if gagal.total else 'tidak ada yang tertahan',
+      k.segs([(gagal.dicoba, 'var(--bad)'), (gagal.berhenti, 'var(--warn)')]) if gagal.total else '', 'bad' if gagal.total else '') }}
+</div>
+
+<div class="grid g-21">
+  <section class="card" aria-labelledby="h-pay">
+    {% if periode %}
+    <div class="card-h"><h2 id="h-pay">Payroll {{ periode.kode_periode }}{{ ' siap disetujui' if siap else '' }}</h2><span class="sp"></span>{{ k.pil_status(periode.status_periode) }}</div>
+    <div class="grid k4" style="gap:12px">
+      <div class="angka-kotak"><span>Gaji kotor</span><b>{{ rupiah(ringkas.bruto) }}</b><small>{% set s = selisih(ringkas.bruto, lalu.bruto if lalu else 0) %}{{ (s[2] == 'naik' and '+' or '−') ~ s[1] ~ ' dari ' ~ tgl(sebelum.periode_akhir).split(' ')[1] if s else 'periode pertama' }}</small></div>
+      <div class="angka-kotak"><span>Gaji bersih</span><b>{{ rupiah(ringkas.bersih) }}</b><small>{% set s = selisih(ringkas.bersih, lalu.bersih if lalu else 0) %}{{ (s[2] == 'naik' and '+' or '−') ~ s[1] ~ ' dari ' ~ tgl(sebelum.periode_akhir).split(' ')[1] if s else 'periode pertama' }}</small></div>
+      <div class="angka-kotak"><span>Iuran perusahaan</span><b>{{ rupiah(ringkas.beban) }}</b><small>BPJS, JKK, JKM</small></div>
+      <div class="angka-kotak"><span>Biaya perusahaan</span><b>{{ rupiah(ringkas.biaya) }}</b><small>{% set s = selisih(ringkas.biaya, lalu.biaya if lalu else 0) %}{{ (s[2] == 'naik' and '+' or '−') ~ s[1] ~ ' dari ' ~ tgl(sebelum.periode_akhir).split(' ')[1] if s else 'periode pertama' }}</small></div>
+    </div>
+    <div class="tbl-wrap mt-s"><table class="tbl">
+      <thead><tr><th>Pusat biaya</th><th>Departemen</th><th class="r">Orang</th><th class="r">Gaji kotor</th><th class="r">Gaji bersih</th><th class="r">Biaya perusahaan</th></tr></thead>
+      <tbody>{% for r in pusat_biaya %}
+        <tr><td class="code">{{ r.kode_pusat_biaya }}</td><td class="tebal">{{ r.nama_departemen }}</td><td class="r">{{ r.jumlah_karyawan }}</td>
+          <td class="r">{{ rupiah(r.total_bruto) }}</td><td class="r">{{ rupiah(r.total_gaji_bersih) }}</td><td class="r tebal">{{ rupiah(r.total_biaya_perusahaan) }}</td></tr>
+      {% else %}<tr><td colspan="6" class="muted">Ringkasan pusat biaya disusun Staf Payroll sebelum minta persetujuan.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    {% if siap %}
+      {% if saya_penghitung %}
+        <div class="note mt-s">{{ ikon('info') }}<span>Anda yang menghitung periode ini, jadi persetujuan harus dilakukan Manajer HR lain.</span></div>
+      {% else %}
+        <div class="aksi"><a class="btn p" href="/keputusan#payroll-{{ periode.periode_payroll_id }}">{{ ikon('send') }}Tinjau dan setujui</a><a class="btn s" href="/payroll">Rincian per karyawan</a>
+          {% if periode.penghitung %}<span class="faint kecil" style="margin-left:auto;align-self:center">Dihitung {{ periode.penghitung }}{% if periode.tgl_dihitung %} · {{ tgl(periode.tgl_dihitung) }}{% endif %}</span>{% endif %}</div>
+      {% endif %}
+    {% endif %}
+    {% else %}{{ k.kosong('Belum ada periode payroll', 'Periode dibuat Staf Payroll.', 'money', 'netral') }}{% endif %}
+  </section>
+
+  <section class="card">{{ k.kartu_h('Keputusan lain', '/keputusan') }}
+    {% if keputusan %}<div class="list">{% for r in keputusan %}
+      <div class="row">{{ k.av(r.nama, r.karyawan_id) }}
+        <div class="t"><b>{{ r.nama.split(' ')[:2]|join(' ') }} · {{ r.judul }}</b><span>{{ r.ket }} {{ tgl(r.tanggal) }} {{ r.tanggal.year }}</span></div>
+        {% if r.sisa_hari is none %}{{ k.pil('warn', 'Tahap 2') }}{% else %}{{ k.pil('bad' if r.sisa_hari <= 14 else 'warn', r.sisa_hari ~ ' hari') }}{% endif %}</div>
+    {% endfor %}</div>
+    <a class="btn s sm penuh mt-s" href="/keputusan">Buka Menunggu saya</a>
+    {% else %}{{ k.kosong('Tidak ada keputusan yang menunggu', 'Cuti tahap 2 dan kontrak yang hampir habis muncul di sini.') }}{% endif %}
+  </section>
+</div>
+
+<div class="grid g-12">
+  <section class="card"><div class="card-h"><h2>Kehadiran hari ini</h2></div>{{ k.donut_hadir(hadir, 130, 14) }}</section>
+
+  <section class="card">{{ k.kartu_h('Integrasi modul', '/integrasi', 'Log event') }}
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Modul</th><th>Terakhir</th><th class="r">Masuk</th><th class="r">Keluar</th><th>Status</th></tr></thead>
+      <tbody>{% for m in integrasi %}
+        <tr><td class="tebal">{{ nama_modul(m.modul) }}</td>
+          <td class="muted">{% if m.terakhir %}{{ tgl(m.terakhir) }} {{ jam(m.terakhir) }} · {{ m.jenis_terakhir }}{% else %}{{ 'event employee.* lewat Semua modul' if m.modul == 'SCM' else 'Belum ada event' }}{% endif %}</td>
+          <td class="r">{{ m.masuk or '–' }}</td><td class="r">{{ m.keluar or '–' }}</td>
+          <td>{% if m.gagal %}{{ k.pil('bad', m.gagal ~ ' gagal') }}{% elif m.terakhir %}{{ k.pil('ok', 'Tersambung') }}{% else %}{{ k.pil('', 'Belum ada') }}{% endif %}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+  </section>
+</div>
+{% endblock %}

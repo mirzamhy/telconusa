@@ -4,13 +4,15 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { FINANCE_API, FINANCE_ROLES, buildEmployeeSsoUrl, clearAuth, formatIDR, getAuth } from "@/lib/auth";
 
-type FinModule = "overview" | "ar" | "ap" | "gl" | "budget";
+type FinModule = "overview" | "ar" | "ap" | "gl" | "budget" | "koneksi";
 
 export default function FinanceAccountingSuitePage() {
   const router = useRouter();
   const [user, setUser] = useState<any>(null);
   const [token, setToken] = useState<string | null>(null);
   const [data, setData] = useState<any>(null);
+  const [pendingPos, setPendingPos] = useState<any[]>([]);
+  const [endpoints, setEndpoints] = useState<Record<string, string>>({});
   const [tab, setTab] = useState<FinModule>("overview");
   const [expandedJe, setExpandedJe] = useState<string | null>("JE-000001");
   const [msg, setMsg] = useState<string | null>(null);
@@ -31,6 +33,62 @@ export default function FinanceAccountingSuitePage() {
       return;
     }
     if (res.ok) setData(await res.json());
+    fetch(`${FINANCE_API}/api/v1/settings/endpoints`, {
+      headers: { Authorization: `Bearer ${t}` },
+      cache: "no-store",
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => d && setEndpoints(d.endpoints || {}))
+      .catch(() => {});
+    fetch(`${FINANCE_API}/api/v1/purchase-orders/pending`, {
+      headers: { Authorization: `Bearer ${t}` },
+      cache: "no-store",
+    })
+      .then((r) => (r.ok ? r.json() : []))
+      .then(setPendingPos)
+      .catch(() => setPendingPos([]));
+  }
+
+  async function saveEndpoints() {
+    if (!token) return;
+    const res = await fetch(`${FINANCE_API}/api/v1/settings/endpoints`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify(endpoints),
+    });
+    const body = await res.json().catch(() => null);
+    if (res.ok) {
+      setEndpoints(body.endpoints || endpoints);
+      setMsg("Base URL tersimpan dan langsung dipakai Finance.");
+    } else setMsg(body?.detail || "Gagal menyimpan URL.");
+  }
+
+  async function testEndpoint(name: string) {
+    if (!token) return;
+    const res = await fetch(`${FINANCE_API}/api/v1/settings/endpoints/test`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ name, base_url: endpoints[name] || "" }),
+    });
+    const body = await res.json().catch(() => null);
+    setMsg(res.ok ? `${name.toUpperCase()}: ${body.ok ? "terhubung" : "gagal"} (${body.detail}, ${body.latency_ms} ms)` : body?.detail || "Gagal menguji.");
+  }
+
+  async function decidePo(poNo: string, action: "approve" | "reject") {
+    if (!token) return;
+    const res = await fetch(`${FINANCE_API}/api/v1/purchase-orders/${poNo}/decision`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ action, comment: action === "approve" ? "Disetujui Finance." : "Ditolak Finance." }),
+    });
+    if (res.ok) {
+      const json = await res.json();
+      setMsg(`PO ${poNo} ${json.status === "APPROVED" ? "disetujui penuh" : action === "approve" ? "disetujui, menunggu penyetuju berikutnya" : "ditolak"}.`);
+      loadSummary(token);
+    } else {
+      const err = await res.json().catch(() => null);
+      setMsg(err?.detail?.message || err?.detail || "Gagal memproses PO.");
+    }
   }
 
   useEffect(() => {
@@ -109,6 +167,7 @@ export default function FinanceAccountingSuitePage() {
             { id: "ap", label: "Utang (AP) & 3-Way Match" },
             { id: "gl", label: "Buku Besar (GL) & Periode" },
             { id: "budget", label: "Anggaran & Cost Center" },
+            ...(["FINANCE_MANAGER", "DIRECTOR"].includes(user?.role) ? [{ id: "koneksi", label: "Koneksi Layanan" }] : []),
           ].map((m) => (
             <button
               key={m.id}
@@ -224,6 +283,30 @@ export default function FinanceAccountingSuitePage() {
             </div>
           )}
 
+          {tab === "koneksi" && (
+            <div className="space-y-3 bg-white rounded-2xl border border-slate-200 p-6">
+              <h2 className="font-display font-bold text-sm">Base URL Layanan Lain</h2>
+              <p className="text-xs text-slate-500">Isi alamat ngrok CRM, HRM, dan SCM. Berlaku langsung tanpa restart.</p>
+              {[
+                { name: "crm", label: "CRM" },
+                { name: "hrm", label: "HRM" },
+                { name: "scm", label: "SCM" },
+              ].map((svc) => (
+                <div key={svc.name} className="flex flex-wrap items-center gap-2">
+                  <label className="w-20 text-xs font-bold">{svc.label}</label>
+                  <input
+                    value={endpoints[svc.name] || ""}
+                    onChange={(e) => setEndpoints({ ...endpoints, [svc.name]: e.target.value })}
+                    placeholder="https://xxxx.ngrok-free.app"
+                    className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 font-mono-num text-xs"
+                  />
+                  <button onClick={() => testEndpoint(svc.name)} className="rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white">Tes</button>
+                </div>
+              ))}
+              <button onClick={saveEndpoints} className="rounded-lg bg-[#E11D2E] px-4 py-2 text-xs font-bold text-white">Simpan URL</button>
+            </div>
+          )}
+
           {tab === "ar" && (
             <div className="space-y-6">
               {/* Aging Buckets */}
@@ -286,8 +369,50 @@ export default function FinanceAccountingSuitePage() {
           )}
 
           {tab === "ap" && (
-            <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
-              <div className="px-5 py-3.5 border-b border-slate-200 font-display font-bold text-sm">Tagihan Vendor (AP) &amp; Three-Way Match (Toleransi 2%)</div>
+            <div className="space-y-6">
+              <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
+                <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+                  <h2 className="font-display font-bold text-sm">Persetujuan PO dari SCM</h2>
+                  <span className="text-xs font-semibold text-slate-500">{pendingPos.length} PO menunggu Finance</span>
+                </div>
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-50 text-slate-500 uppercase">
+                    <tr>
+                      <th className="p-3 text-left">PO</th>
+                      <th className="p-3 text-left">PR</th>
+                      <th className="p-3 text-left">Vendor</th>
+                      <th className="p-3 text-right">Nilai</th>
+                      <th className="p-3 text-left">Rantai persetujuan</th>
+                      <th className="p-3 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pendingPos.map((po: any) => (
+                      <tr key={po.po_no} className="border-t border-slate-100">
+                        <td className="p-3 font-mono-num font-bold">{po.po_no}</td>
+                        <td className="p-3 font-mono-num">{po.purchase_request_no}</td>
+                        <td className="p-3 font-mono-num">{po.vendor_code}</td>
+                        <td className="p-3 text-right font-mono-num font-bold">{formatIDR(po.total_amount)}</td>
+                        <td className="p-3 font-mono-num text-[10px]">{(po.required_roles || []).join(" → ")}</td>
+                        <td className="p-3 text-right space-x-2">
+                          <button onClick={() => decidePo(po.po_no, "approve")} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer">
+                            Setujui
+                          </button>
+                          <button onClick={() => decidePo(po.po_no, "reject")} className="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-700 font-bold cursor-pointer">
+                            Tolak
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                    {pendingPos.length === 0 && (
+                      <tr><td colSpan={6} className="p-4 text-center text-slate-400">Tidak ada PO yang menunggu persetujuan Finance.</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
+                <div className="px-5 py-3.5 border-b border-slate-200 font-display font-bold text-sm">Tagihan Vendor (AP) &amp; Three-Way Match (Toleransi 2%)</div>
               <table className="w-full text-xs">
                 <thead className="bg-slate-50 text-slate-500 uppercase">
                   <tr>
@@ -326,6 +451,7 @@ export default function FinanceAccountingSuitePage() {
                   ))}
                 </tbody>
               </table>
+              </div>
             </div>
           )}
 

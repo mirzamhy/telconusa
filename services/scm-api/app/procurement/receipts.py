@@ -9,6 +9,7 @@ from app.core.auth import Actor
 from app.core.codes import new_goods_receipt_no
 from app.core.errors import ScmError
 from app.core.models import Item, Warehouse
+from app.core.outbox import publish
 from app.core.ports import ports
 from app.procurement import purchase_orders
 from app.procurement.models import GoodsReceipt, GoodsReceiptLine, PurchaseOrderLine
@@ -94,6 +95,23 @@ def receive(db: Session, po_no: str, warehouse_code: str, requested: list[tuple[
         {"gr_no": receipt.gr_no, "warehouse_code": warehouse_code, "lines": dict(requested)}, po_no,
     )
     db.flush()
+    received_lines = [
+        {"item_sku": sku, "qty": qty, "unit_cost": order_lines[sku].unit_price} for sku, qty in requested
+    ]
+    publish(
+        db,
+        "goods.received",
+        po_no,
+        {
+            "gr_no": receipt.gr_no,
+            "po_no": po_no,
+            "vendor_code": order.vendor_code,
+            "warehouse_code": warehouse_code,
+            "lines": received_lines,
+            "total_value": sum(line["qty"] * line["unit_cost"] for line in received_lines),
+            "received_at": clock.to_wib_iso(receipt.received_at),
+        },
+    )
 
     # Barang sudah masuk saldo: tawarkan ke permintaan barang yang menunggu.
     for sku, _ in requested:

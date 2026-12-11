@@ -1,0 +1,91 @@
+{% extends "dasar.html" %}
+{% import "_komponen.html" as k %}
+{% block sub %}Apakah HRM sedang tersambung ke CRM, SCM, dan Finance. Dicek langsung setiap halaman ini dibuka.{% endblock %}
+
+{% macro st(hasil) %}{% set kelas = {'ok': 'ok', 'sebagian': 'warn', 'putus': 'bad'}.get(hasil.status, '') %}<b class="st {{ kelas }}">{{ hasil.teks }}{% if hasil.ms is defined %}<small> · {{ hasil.ms }} ms</small>{% endif %}</b>{% endmacro %}
+
+{% macro jejak(j, kosong) %}{% if j %}<b class="st {{ 'ok' if j.berhasil else 'bad' }}">{{ j.keterangan }}<small> · {{ jam(j.waktu) }}{% if j.jumlah > 1 %}, {{ j.jumlah }}×{% endif %}</small></b>{% else %}<b class="st">{{ kosong }}</b>{% endif %}{% endmacro %}
+
+{% block isi %}
+<section class="card" aria-labelledby="h-alamat">
+  <div class="card-h"><h2 id="h-alamat">Alamat HRM untuk kelompok lain</h2><span class="sp"></span>
+    {% if alamat.aktif %}{{ k.pil('ok', 'ngrok aktif') }}{% elif alamat.url %}{{ k.pil('warn', 'ngrok belum jalan') }}{% else %}{{ k.pil('', 'Hanya di laptop ini') }}{% endif %}
+    <a class="btn s sm" href="/koneksi">{{ ikon('refresh') }}Cek ulang</a>
+  </div>
+  {% if alamat.url %}
+    <div class="kv"><span>Alamat API</span><b class="code-v">{{ alamat.url }}/api/v1</b></div>
+    <div class="kv"><span>Minta token</span><b class="code-v">POST {{ alamat.url }}/api/v1/auth/token</b></div>
+    <div class="kv"><span>Webhook event</span><b class="code-v">POST {{ alamat.url }}/api/v1/events</b></div>
+    <div class="kv"><span>Dokumentasi</span><b class="code-v">{{ alamat.url }}/docs</b></div>
+    <div class="kv"><span>Untuk monorepo TelcoNusa</span><b class="code-v">HRM_API_URL={{ alamat.url }} · webhook {{ alamat.url }}/internal/events</b></div>
+    {% if not alamat.aktif %}<div class="note warn mt-s">{{ ikon('alert') }}<span>Domain ngrok sudah diisi di .env, tapi tunnel-nya belum menyala. Jalankan <b>start.bat</b> (bukan start-lokal.bat) supaya kelompok lain bisa memanggil alamat ini.</span></div>{% endif %}
+  {% else %}
+    <div class="note">{{ ikon('info') }}<span>HRM sedang berjalan di laptop ini saja. Jalankan <b>start.bat</b> untuk membuka tunnel ngrok, lalu bagikan alamatnya ke CRM, SCM, dan Finance.</span></div>
+  {% endif %}
+  {% if not outbox %}<div class="note warn mt-s">{{ ikon('alert') }}<span>Pengiriman event sedang mati (mode lokal). Event baru tetap tersimpan dan terkirim saat HRM dijalankan dengan <b>start.bat</b>.</span></div>{% endif %}
+</section>
+
+<section class="card" aria-labelledby="h-base">
+  <div class="card-h"><h2 id="h-base">Base URL layanan lain</h2><span class="sp"></span><span class="faint kecil">berlaku tanpa restart</span></div>
+  <form method="post" action="/koneksi/alamat" class="form-kolom">
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="grid g-3">
+      <label>CRM <input class="pilihan" name="crm" value="{{ basis.CRM }}" placeholder="https://xxxx.ngrok-free.app"></label>
+      <label>SCM <input class="pilihan" name="scm" value="{{ basis.SCM }}" placeholder="https://xxxx.ngrok-free.app"></label>
+      <label>Finance <input class="pilihan" name="finance" value="{{ basis.FINANCE }}" placeholder="https://xxxx.ngrok-free.app"></label>
+    </div>
+    <div class="aksi">
+      <button class="btn" type="submit">Simpan URL</button>
+      <button class="btn g" type="submit" formaction="/koneksi/alamat/uji">Tes koneksi</button>
+    </div>
+  </form>
+</section>
+
+<div class="grid g-3">
+{% for m in modul %}
+  {% set nama = nama_modul(m.modul) %}
+  <section class="card koneksi" aria-labelledby="h-{{ m.modul }}">
+    <div class="card-h"><h2 id="h-{{ m.modul }}">{{ nama }}</h2><span class="sp"></span>{{ k.pil(m.ringkas[0], m.ringkas[1]) }}</div>
+    <p class="kecil faint kontrak-nama">Kontrak: {{ m.kontrak_nama }}</p>
+
+    <h3>HRM ke {{ nama }}</h3>
+    <div class="kv"><span>Server API</span>{{ st(m.server) }}</div>
+    {% if m.telconusa %}<div class="kv"><span>Token layanan</span>{{ st(m.token) }}</div>
+    {% elif m.kontrak.hrm_panggil %}<div class="kv"><span>Token HRM</span>{{ st(m.token) }}</div>{% endif %}
+    <div class="kv"><span>Webhook event</span>
+      {% if m.webhook_siap %}<b class="st ok">Siap{% if m.event.menunggu %}<small> · {{ m.event.menunggu }} menunggu</small>{% endif %}</b>
+      {% else %}<b class="st warn">Belum diatur{% if m.event.menunggu %}<small> · {{ m.event.menunggu }} menunggu</small>{% endif %}</b>{% endif %}</div>
+    <div class="kv"><span>Event terkirim terakhir</span><b class="st">{{ (tgl(m.event.terkirim_terakhir) ~ ' ' ~ jam(m.event.terkirim_terakhir)) if m.event.terkirim_terakhir else 'Belum ada' }}</b></div>
+    {% if m.event.gagal %}<div class="note galat mt-s">{{ ikon('alert') }}<span>{{ m.event.gagal }} event gagal. Terakhir: {{ m.event.galat_terakhir }}. Kirim ulang dari halaman <a class="link" href="/integrasi?f=gagal">Integrasi modul</a>.</span></div>{% endif %}
+
+    <h3>{{ nama }} ke HRM <small class="faint">sejak API menyala</small></h3>
+    <div class="kv"><span>Minta token</span>{{ jejak(m.jejak.token, 'Belum pernah') }}</div>
+    <div class="kv"><span>Panggil API</span>{{ jejak(m.jejak.api, 'Belum pernah') }}</div>
+    {% if m.kontrak.event_masuk %}
+    <div class="kv"><span>Kirim event</span>{% if m.jejak.event %}{{ jejak(m.jejak.event, '') }}{% elif m.event.masuk_terakhir %}<b class="st ok">{{ m.event.jenis_masuk_terakhir }}<small> · {{ tgl(m.event.masuk_terakhir) }}</small></b>{% else %}<b class="st">Belum pernah</b>{% endif %}</div>
+    {% endif %}
+
+    <details class="lipat">
+      <summary>Isian .env {% set terisi = m.env | selectattr(2) | list | length %}<span class="faint">{{ terisi }}/{{ m.env | length }} terisi</span></summary>
+      <ul class="cek">{% for kunci, arti, ada in m.env %}
+        <li class="{{ 'ada' if ada else '' }}">{{ ikon('ok' if ada else 'info') }}<span><code>{{ kunci }}</code><small>{{ arti }}</small></span></li>
+      {% endfor %}</ul>
+    </details>
+    <details class="lipat">
+      <summary>Yang dipertukarkan</summary>
+      <dl class="kontrak">
+        <dt>{{ nama }} memanggil API HRM</dt><dd>{{ m.kontrak.mereka_panggil | join(', ') }}</dd>
+        <dt>HRM memanggil API {{ nama }}</dt><dd>{{ m.kontrak.hrm_panggil | join(', ') or 'Tidak ada' }}</dd>
+        <dt>Event HRM ke {{ nama }}</dt><dd>{{ m.kontrak.event_keluar | join(', ') }}</dd>
+        <dt>Event {{ nama }} ke HRM</dt><dd>{{ m.kontrak.event_masuk | join(', ') or 'Tidak ada' }}</dd>
+      </dl>
+    </details>
+
+    <form class="aksi" method="post" action="/koneksi/{{ m.modul }}/uji" data-sibuk>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="btn s sm"{% if not m.webhook_siap %} disabled title="Isi WEBHOOK_URL_{{ m.modul }} dan {{ 'TELCONUSA_HMAC_SECRET' if m.telconusa else 'WEBHOOK_SECRET_' ~ m.modul }} dulu"{% endif %}>{{ ikon('send') }}Kirim event uji</button>
+    </form>
+  </section>
+{% endfor %}
+</div>
+{% endblock %}

@@ -38,7 +38,7 @@ Consumers are shown as `track:status` using the status each consumer declares in
 | crm | API | `POST /api/v1/tickets/{ticket_code}/rating` | MOCKED | 2026-11-25 | - |
 | crm | API | `POST /api/v1/tickets/{ticket_code}/resolve` | MOCKED | 2026-11-25 | - |
 | crm | API | `POST /api/v1/tickets/{ticket_code}/start` | MOCKED | 2026-11-25 | - |
-| crm | Event | `invoice.requested` | MOCKED | 2026-11-25 | finance:PLANNED |
+| crm | Event | `invoice.requested` | MOCKED | 2026-11-25 | finance:MOCKED |
 | crm | Event | `referral.used` | MOCKED | 2026-11-25 | hrm:MOCKED |
 | crm | Event | `subscription.activated` | MOCKED | 2026-11-25 | finance:PLANNED |
 | crm | Event | `technician.rated` | MOCKED | 2026-11-25 | hrm:MOCKED |
@@ -46,20 +46,22 @@ Consumers are shown as `track:status` using the status each consumer declares in
 | crm | Event | `ticket.created` | MOCKED | 2026-11-25 | scm:MOCKED |
 | crm | Event | `ticket.items_reported` | MOCKED | 2026-11-25 | scm:MOCKED |
 | crm | Event | `ticket.resolved` | MOCKED | 2026-11-25 | hrm:MOCKED |
-| finance | API | `GET /api/v1/customers/{customer_code}/invoices` | MOCKED | 2026-11-25 | crm:PLANNED |
+| finance | API | `GET /api/v1/customers/{customer_code}/invoices` | MOCKED | 2026-11-25 | crm:MOCKED |
 | finance | API | `GET /api/v1/dashboard/summary` | MOCKED | 2026-11-25 | - |
 | finance | API | `GET /api/v1/invoices` | MOCKED | 2026-11-25 | - |
 | finance | API | `GET /api/v1/invoices/{invoice_no}` | MOCKED | 2026-11-25 | - |
+| finance | API | `GET /api/v1/purchase-orders/pending` | MOCKED | 2026-12-11 | - |
 | finance | API | `GET /api/v1/reports/trial-balance` | MOCKED | 2026-11-25 | - |
 | finance | API | `POST /api/v1/budgets/check` | MOCKED | 2026-11-25 | scm:PLANNED |
 | finance | API | `POST /api/v1/invoices/{invoice_no}/confirm-payment` | MOCKED | 2026-11-25 | - |
 | finance | API | `POST /api/v1/invoices/{invoice_no}/send` | MOCKED | 2026-11-25 | - |
-| finance | Event | `invoice.issued` | MOCKED | 2026-11-25 | crm:PLANNED |
-| finance | Event | `invoice.paid` | MOCKED | 2026-11-25 | crm:PLANNED |
+| finance | API | `POST /api/v1/purchase-orders/{po_no}/decision` | MOCKED | 2026-12-11 | - |
+| finance | Event | `invoice.issued` | MOCKED | 2026-11-25 | crm:MOCKED |
+| finance | Event | `invoice.paid` | MOCKED | 2026-11-25 | crm:MOCKED |
 | hrm | API | `GET /api/v1/auth/me` | LIVE | 2026-12-11 | - |
-| hrm | API | `GET /api/v1/employees/available` | LIVE | 2026-12-11 | crm:PLANNED |
-| hrm | API | `GET /api/v1/employees/{employee_code}` | LIVE | 2026-12-11 | crm:PLANNED |
-| hrm | API | `GET /api/v1/referrals/{code}` | LIVE | 2026-12-11 | crm:PLANNED |
+| hrm | API | `GET /api/v1/employees/available` | LIVE | 2026-12-11 | crm:MOCKED |
+| hrm | API | `GET /api/v1/employees/{employee_code}` | LIVE | 2026-12-11 | crm:MOCKED |
+| hrm | API | `GET /api/v1/referrals/{code}` | LIVE | 2026-12-11 | crm:MOCKED |
 | hrm | API | `POST /api/v1/auth/login` | LIVE | 2026-12-11 | - |
 | hrm | API | `POST /api/v1/referrals` | LIVE | 2026-12-11 | - |
 | scm | API | `GET /api/v1/assets/units` | LIVE | 2026-11-29 | - |
@@ -68,7 +70,7 @@ Consumers are shown as `track:status` using the status each consumer declares in
 | scm | API | `GET /api/v1/dashboard/summary` | LIVE | 2026-11-27 | - |
 | scm | API | `GET /api/v1/items` | LIVE | 2026-11-27 | - |
 | scm | API | `GET /api/v1/package-kits` | LIVE | 2026-11-27 | - |
-| scm | API | `GET /api/v1/package-kits/{sku}` | LIVE | 2026-11-27 | crm:PLANNED |
+| scm | API | `GET /api/v1/package-kits/{sku}` | LIVE | 2026-11-27 | crm:MOCKED |
 | scm | API | `GET /api/v1/purchase-orders` | LIVE | 2026-11-29 | - |
 | scm | API | `GET /api/v1/purchase-orders/{po_no}` | LIVE | 2026-11-29 | - |
 | scm | API | `GET /api/v1/purchase-requests` | LIVE | 2026-11-29 | - |
@@ -76,7 +78,7 @@ Consumers are shown as `track:status` using the status each consumer declares in
 | scm | API | `GET /api/v1/stock-requests` | LIVE | 2026-11-26 | - |
 | scm | API | `GET /api/v1/stock-requests/{stock_request_no}` | LIVE | 2026-11-26 | - |
 | scm | API | `GET /api/v1/stock/balances` | LIVE | 2026-11-27 | - |
-| scm | API | `GET /api/v1/stock/{sku}` | LIVE | 2026-11-27 | crm:PLANNED |
+| scm | API | `GET /api/v1/stock/{sku}` | LIVE | 2026-11-27 | crm:MOCKED |
 | scm | API | `GET /api/v1/vendors` | LIVE | 2026-11-27 | - |
 | scm | API | `GET /api/v1/warehouses` | LIVE | 2026-11-27 | - |
 | scm | API | `PATCH /api/v1/items/{sku}` | LIVE | 2026-11-27 | - |
@@ -97,21 +99,21 @@ Consumers are shown as `track:status` using the status each consumer declares in
 | scm | API | `POST /api/v1/transfers/{transfer_no}/receive` | LIVE | 2026-11-27 | - |
 | scm | API | `POST /api/v1/vendors` | LIVE | 2026-11-27 | - |
 | scm | API | `PUT /api/v1/package-kits/{sku}` | LIVE | 2026-11-27 | - |
-| scm | Event | `goods.received` | MOCKED | 2026-11-27 | finance:PLANNED |
-| scm | Event | `po.approved` | MOCKED | 2026-11-27 | finance:PLANNED |
+| scm | Event | `goods.received` | LIVE | 2026-12-11 | finance:MOCKED |
+| scm | Event | `po.approved` | LIVE | 2026-12-11 | finance:MOCKED |
 | scm | Event | `shipment.delivered` | MOCKED | 2026-11-27 | crm:PLANNED |
-| scm | Event | `stock.issued` | LIVE | 2026-11-26 | crm:PLANNED |
-| scm | Event | `stock.low` | MOCKED | 2026-11-27 | crm:PLANNED |
-| scm | Event | `stock.returned` | LIVE | 2026-11-26 | crm:PLANNED |
-| scm | Event | `stockrequest.cancelled` | MOCKED | 2026-11-27 | crm:PLANNED |
-| scm | Event | `stockrequest.pending` | LIVE | 2026-11-26 | crm:PLANNED |
-| scm | Event | `stockrequest.ready` | LIVE | 2026-11-26 | crm:PLANNED |
+| scm | Event | `stock.issued` | LIVE | 2026-11-26 | crm:MOCKED |
+| scm | Event | `stock.low` | LIVE | 2026-12-11 | crm:PLANNED |
+| scm | Event | `stock.returned` | LIVE | 2026-11-26 | crm:MOCKED |
+| scm | Event | `stockrequest.cancelled` | LIVE | 2026-12-11 | crm:MOCKED |
+| scm | Event | `stockrequest.pending` | LIVE | 2026-11-26 | crm:MOCKED |
+| scm | Event | `stockrequest.ready` | LIVE | 2026-11-26 | crm:MOCKED |
 
 ## Summary per track
 
 | Track | PLANNED | MOCKED | LIVE | CHANGING | DEPRECATED | Total |
 | --- | --- | --- | --- | --- | --- | --- |
 | crm | 0 | 28 | 0 | 0 | 0 | 28 |
-| finance | 0 | 10 | 0 | 0 | 0 | 10 |
+| finance | 0 | 12 | 0 | 0 | 0 | 12 |
 | hrm | 0 | 0 | 6 | 0 | 0 | 6 |
-| scm | 0 | 5 | 39 | 0 | 0 | 44 |
+| scm | 0 | 1 | 43 | 0 | 0 | 44 |

@@ -1,0 +1,57 @@
+{% extends "dasar.html" %}
+{% import "_komponen.html" as k %}
+{% block judul %}Beranda SDM{% endblock %}
+{% block isi %}
+{% set cuti_menunggu = ringkas.cuti_atasan + ringkas.cuti_tahap2 %}
+<div class="grid k4">
+  {{ k.kpi('Karyawan aktif', 'users', ringkas.aktif, '',
+      k.tren('up', '+' ~ ringkas.onboarding ~ ' onboarding', 'naik') if ringkas.onboarding else '', ringkas.departemen ~ ' departemen') }}
+  {{ k.kpi('Hadir hari ini', 'clock', hadir.masuk, 'dari ' ~ hadir.total, k.tren('n', hadir.persen ~ '%'),
+      (hadir.terlambat ~ ' terlambat') if hadir.terlambat else 'semua tepat waktu', k.meter(hadir.persen)) }}
+  {{ k.kpi('Cuti & izin menunggu', 'leave', cuti_menunggu, '',
+      k.tren('w', ringkas.cuti_tahap2 ~ ' di tahap 2') if ringkas.cuti_tahap2 else '',
+      ringkas.cuti_atasan ~ ' di atasan, ' ~ ringkas.cuti_tahap2 ~ ' di Manajer HR') }}
+  {{ k.kpi('Event integrasi gagal', 'link', gagal.total, '',
+      k.tren('down', kode_galat(gagal.galat), 'turun') if gagal.total else k.tren('up', 'Semua terkirim'),
+      (gagal.dicoba ~ ' dicoba ulang, ' ~ gagal.berhenti ~ ' berhenti') if gagal.total else 'buka Integrasi modul',
+      k.segs([(gagal.dicoba, 'var(--bad)'), (gagal.berhenti, 'var(--warn)')]) if gagal.total else '',
+      'bad' if gagal.total else '') }}
+</div>
+
+<div class="grid g-111">
+  <section class="card"><div class="card-h"><h2>Kehadiran hari ini</h2></div>
+    {{ k.donut_hadir(hadir) }}
+    <a class="btn s sm penuh mt" href="/absensi">Buka Absensi & shift</a>
+  </section>
+
+  <section class="card">{{ k.kartu_h('Karyawan per departemen', '/karyawan', 'Daftar karyawan') }}
+    {% for d in departemen %}{{ k.hbar(d.nama_departemen, d.jumlah, dep_maks, 'var(--primary)' if loop.first else 'var(--c2)') }}{% endfor %}
+    {% if ringkas.onboarding %}<div class="faint kecil mt-s">{{ ringkas.onboarding }} karyawan masih onboarding dan belum dihitung aktif.</div>{% endif %}
+  </section>
+
+  <section class="card"><div class="card-h"><h2>Pengajuan masuk</h2></div>
+    <div class="req"><span class="tile">{{ ikon('leave') }}</span><span class="t">Cuti & izin<small>{{ ringkas.cuti_atasan }} di atasan, {{ ringkas.cuti_tahap2 }} tahap 2</small></span><b>{{ cuti_menunggu }}</b></div>
+    <div class="req"><span class="tile">{{ ikon('clock') }}</span><span class="t">Lembur<small>menunggu atasan</small></span><b>{{ ringkas.lembur }}</b></div>
+    <div class="req"><span class="tile">{{ ikon('doc') }}</span><span class="t">Koreksi absen<small>menunggu Staf HR</small></span><b>{{ ringkas.koreksi }}</b></div>
+    <div class="req"><span class="tile">{{ ikon('users') }}</span><span class="t">Onboarding<small>sedang berjalan</small></span><b>{{ ringkas.onboarding_jalan }}</b></div>
+    <a class="btn s sm penuh mt-s" href="/cuti">Buka semua pengajuan</a>
+  </section>
+</div>
+
+<section class="card">
+  <div class="toolbar"><h2>Perlu ditindak</h2><span class="ghost">60 hari ke depan</span></div>
+  {% if tindak %}<div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th class="num">#</th><th>Karyawan</th><th>Hal</th><th>Tanggal</th><th>Tenggat</th><th class="r">Aksi</th></tr></thead>
+    <tbody>{% for r in tindak %}
+      <tr><td class="num">{{ loop.index }}</td>
+        <td><div class="who">{{ k.av(r.nama, r.karyawan_id, 'sm') }}<div><b>{{ r.nama }}</b><span>{{ r.jabatan }} · {{ r.departemen }}</span></div></div></td>
+        <td class="tebal">{{ r.hal }}</td>
+        <td class="muted">{{ r.ket }}{{ tgl(r.tanggal) }} {{ r.tanggal.year }}</td>
+        <td>{% if r.sisa_hari is none %}{{ k.pil('info' if r.urut == 1 else 'warn', 'Berjalan' if r.urut == 1 else 'Menunggu') }}
+            {% else %}{{ k.pil('bad' if r.sisa_hari <= 14 else ('warn' if r.sisa_hari <= 30 else ''), r.sisa_hari ~ ' hari lagi') }}{% endif %}</td>
+        <td class="r"><a class="btn s sm" href="{{ r.url }}">{{ r.aksi }}</a></td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  {% else %}{{ k.kosong('Tidak ada yang perlu ditindak', 'Onboarding, koreksi absen, kontrak, dan sertifikat yang hampir habis muncul di sini.') }}{% endif %}
+</section>
+{% endblock %}

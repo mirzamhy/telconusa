@@ -557,6 +557,7 @@ paths:
                           - PENDING_STOCK
                           - ISSUED
                           - RETURNED
+                          - CANCELLED
                         technician_name:
                           type: string
                       required:
@@ -791,6 +792,7 @@ paths:
                       - PENDING_STOCK
                       - ISSUED
                       - RETURNED
+                      - CANCELLED
                   required:
                   - ticket_code
                   - type
@@ -886,6 +888,7 @@ paths:
                     - PENDING_STOCK
                     - ISSUED
                     - RETURNED
+                    - CANCELLED
                   recipient:
                     type: object
                     properties:
@@ -1217,6 +1220,7 @@ paths:
                       - PENDING_STOCK
                       - ISSUED
                       - RETURNED
+                      - CANCELLED
                     required_items:
                       type: array
                       items:
@@ -1796,6 +1800,7 @@ paths:
                           - PENDING_STOCK
                           - ISSUED
                           - RETURNED
+                          - CANCELLED
                       required:
                       - ticket_code
                       - type

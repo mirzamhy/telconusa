@@ -1,0 +1,60 @@
+{% extends "dasar.html" %}
+{% import "_komponen.html" as k %}
+{% block sub %}Semua pengajuan cuti dan lembur, serta saldo cuti tahunan karyawan{% endblock %}
+{% block isi %}
+{% set belum = saldo|rejectattr('hak_hari')|list %}
+<div class="grid k4">
+  {{ k.kpi('Menunggu keputusan', 'check', jumlah.menunggu, '', '', 'di atasan atau Manajer HR') }}
+  {{ k.kpi('Disetujui', 'ok', jumlah.disetujui, '', '', 'semua waktu') }}
+  {{ k.kpi('Ditolak atau batal', 'alert', jumlah.ditolak, '', '', 'semua waktu') }}
+  {{ k.kpi('Saldo ' ~ tahun ~ ' belum diatur', 'leave', belum|length, 'orang', k.tren('w', 'isi saldo') if belum else k.tren('up', 'Lengkap'), 'karyawan aktif tanpa saldo tahunan') }}
+</div>
+
+<section class="card">
+  <form class="toolbar" method="get" action="/cuti"><h2>Pengajuan</h2>
+    <nav class="seg" aria-label="Status">{% for kunci, label in [('menunggu', 'Menunggu'), ('disetujui', 'Disetujui'), ('ditolak', 'Ditolak'), ('semua', 'Semua')] %}
+      <a href="/cuti?f={{ kunci }}&tahun={{ tahun }}" aria-current="{{ 'true' if saring == kunci else 'false' }}">{{ label }}<span class="n">{{ jumlah[kunci] }}</span></a>{% endfor %}</nav>
+    <input type="hidden" name="f" value="{{ saring }}">
+    <label class="cari">{{ ikon('search') }}<input name="q" value="{{ cari }}" placeholder="Cari nama atau jenis" aria-label="Cari pengajuan"></label></form>
+  {% if pengajuan %}<div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>Karyawan</th><th>Pengajuan</th><th>Tanggal</th><th>Diajukan</th><th>Penyetuju</th><th>Status</th></tr></thead>
+    <tbody>{% for r in pengajuan %}
+      <tr><td><div class="who">{{ k.av(r.nama, r.karyawan_id, 'sm') }}<div><b>{{ r.nama }}</b><span>{{ r.departemen }}</span></div></div></td>
+        <td class="tebal">{{ r.judul }}{% if r.alasan %}<div class="faint kecil">{{ r.alasan }}</div>{% endif %}</td>
+        <td>{{ tgl(r.tanggal) }}{% if r.sampai != r.tanggal %}–{{ tgl(r.sampai) }}{% endif %} {{ r.tanggal.year }}</td>
+        <td class="muted">{{ tgl(r.waktu) }}</td>
+        <td class="muted">{% if r.status == 'DISETUJUI_TAHAP_1' %}{{ r.menunggu_di or 'Manajer HR' }}{% else %}{{ r.atasan or '–' }}{% endif %}</td>
+        <td>{{ k.pil_status(r.status) }}</td></tr>
+    {% endfor %}</tbody></table></div>
+  {% else %}{{ k.kosong('Tidak ada pengajuan', 'Coba saringan lain.', 'leave', 'netral') }}{% endif %}
+  <div class="faint kecil mt-s">Keputusan diambil atasan (tahap 1) dan Manajer HR (tahap 2 untuk cuti lebih dari 3 hari). Staf HR memantau dan mengatur saldo.</div>
+</section>
+
+<div class="grid g-21 rata-atas">
+  <section class="card">
+    <div class="toolbar"><h2>Saldo cuti tahunan {{ tahun }}</h2>
+      <a class="ghost" href="/cuti?f={{ saring }}&tahun={{ tahun - 1 }}">{{ tahun - 1 }}</a><a class="ghost" href="/cuti?f={{ saring }}&tahun={{ tahun + 1 }}">{{ tahun + 1 }}{{ ikon('chev') }}</a>
+      {% if belum %}<form method="post" action="/cuti/saldo-awal" data-sibuk><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="tahun" value="{{ tahun }}">
+        <button class="btn p sm">{{ ikon('plus') }}Isi saldo {{ belum|length }} karyawan</button></form>{% endif %}</div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Karyawan</th><th class="r">Hak</th><th class="r">Terpakai</th><th class="r">Tertahan</th><th>Sisa</th></tr></thead>
+      <tbody>{% for s in saldo %}
+        <tr><td><div class="who">{{ k.av(s.nama, s.karyawan_id, 'sm') }}<div><b>{{ s.nama }}</b><span>{{ s.departemen }}</span></div></div></td>
+          {% if s.hak_hari is not none %}
+          <td class="r">{{ angka(s.hak_hari) }}</td><td class="r">{{ angka(s.terpakai_hari) }}</td><td class="r">{{ angka(s.tertahan) if s.tertahan else '–' }}</td>
+          <td><div class="saldo"><span></span>{{ k.meter((s.sisa / s.hak_hari * 100) if s.hak_hari else 0) }}<b>{{ angka(s.sisa) }} hari</b></div></td>
+          {% else %}<td colspan="4"><span class="faint">Belum diatur</span></td>{% endif %}</tr>
+      {% endfor %}</tbody></table></div>
+  </section>
+  <section class="card"><div class="card-h"><h2>Ubah saldo</h2></div>
+    <form class="form-kolom" method="post" action="/cuti/saldo" data-sibuk>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="field"><label for="s-k">Karyawan</label><select id="s-k" name="karyawan_id" required>{% for s in saldo %}<option value="{{ s.karyawan_id }}">{{ s.nama }}</option>{% endfor %}</select></div>
+      <div class="dua"><div class="field"><label for="s-t">Tahun</label><input id="s-t" type="number" name="tahun" value="{{ tahun }}" required></div>
+        <div class="field"><label for="s-h">Hak (hari)</label><input id="s-h" type="number" name="hak" step="0.5" min="0" max="40" value="12" required></div></div>
+      <div class="faint kecil">Isi saldo otomatis memberi 12 hari, dibagi rata per bulan untuk karyawan yang masuk di tahun berjalan.</div>
+      <button class="btn s">Simpan saldo</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

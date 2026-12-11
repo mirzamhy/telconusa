@@ -2,7 +2,7 @@
 track: hrm
 owner_team: Kelompok HRM
 updated: '2026-12-11'
-folders: [apps/hrm-web, services/hrm-api]
+folders: [services/hrm-api]
 owns:
 - {entity: Employee, id_format: EMP-0001}
 - {entity: Department, id_format: DEP-01}
@@ -12,25 +12,29 @@ owns:
 - {entity: PayrollRun, id_format: PAY-2026-11}
 provides:
   api:
-  - {id: POST /api/v1/auth/login, status: LIVE, since: '2026-12-11', test: services/hrm-api/tests/test_contract.py}
-  - {id: GET /api/v1/auth/me, status: LIVE, since: '2026-12-11', test: services/hrm-api/tests/test_contract.py}
-  - {id: GET /api/v1/employees/available, status: LIVE, since: '2026-12-11', test: services/hrm-api/tests/test_contract.py}
-  - {id: 'GET /api/v1/employees/{employee_code}', status: LIVE, since: '2026-12-11', test: services/hrm-api/tests/test_contract.py}
-  - {id: 'GET /api/v1/referrals/{code}', status: LIVE, since: '2026-12-11', test: services/hrm-api/tests/test_contract.py}
-  - {id: POST /api/v1/referrals, status: LIVE, since: '2026-12-11', test: services/hrm-api/tests/test_contract.py}
+  - {id: POST /api/v1/auth/login, status: LIVE, since: '2026-12-11', test: services/hrm-api/tests/test_telconusa.py}
+  - {id: GET /api/v1/auth/me, status: LIVE, since: '2026-12-11', test: services/hrm-api/tests/test_telconusa.py}
+  - {id: GET /api/v1/employees/available, status: LIVE, since: '2026-12-11', test: services/hrm-api/tests/test_telconusa.py}
+  - {id: 'GET /api/v1/employees/{employee_code}', status: LIVE, since: '2026-12-11', test: services/hrm-api/tests/test_telconusa.py}
+  - {id: 'GET /api/v1/referrals/{code}', status: LIVE, since: '2026-12-11', test: services/hrm-api/tests/test_telconusa.py}
+  - {id: POST /api/v1/referrals, status: LIVE, since: '2026-12-11', test: services/hrm-api/tests/test_telconusa.py}
   events: []
 consumes:
   api: []
   events:
-  - {id: referral.used, from: crm, status: MOCKED, since: '2026-12-11', test: services/hrm-api/tests/test_contract.py}
-  - {id: technician.rated, from: crm, status: MOCKED, since: '2026-12-11', test: services/hrm-api/tests/test_contract.py}
-  - {id: ticket.assigned, from: crm, status: MOCKED, since: '2026-12-11', test: services/hrm-api/tests/test_contract.py}
-  - {id: ticket.resolved, from: crm, status: MOCKED, since: '2026-12-11', test: services/hrm-api/tests/test_contract.py}
+  - {id: referral.used, from: crm, status: MOCKED}
+  - {id: technician.rated, from: crm, status: MOCKED}
+  - {id: ticket.assigned, from: crm, status: MOCKED}
+  - {id: ticket.resolved, from: crm, status: MOCKED}
 ---
 
 # Track HRM
 
-**Pemilik:** Kelompok HRM. **Folder:** `apps/hrm-web` (dashboard Internal HR dan Internal Karyawan), `services/hrm-api`.
+**Pemilik:** Kelompok HRM. **Folder:** `services/hrm-api` (API + dashboard Internal HR dan Internal Karyawan di port 8002, juga 3002).
+
+Implementasi memakai upstream `raphaeladikara/hrm-iak` (commit `062e1d4`) yang di-vendor ke
+`services/hrm-api`, di atas PostgreSQL schema `hrm`. Rencana, bukti, jembatan event lama, dan
+matriks konektivitas ada di [`tracks/hrm/integration-spec.md`](hrm/integration-spec.md).
 
 ## Lingkup
 
@@ -50,14 +54,11 @@ HRM memiliki karyawan, departemen, ketersediaan teknisi, kode referral staf mark
 
 - Menyediakan: login, ketersediaan, data karyawan, validasi referral, pembuatan referral.
 - Menerima event: `referral.used`, `ticket.assigned`, `ticket.resolved`, `technician.rated`.
-- **HRM asli berjalan di luar Docker.** Integrasinya: data karyawan (`GET /api/v1/employees`, `/employees/{id}`, `/departments`) untuk Finance, CRM, SCM; payroll dengan Finance (`POST /api/v1/payroll-requests` dan `GET /api/v1/payroll-requests/{payroll_id}` milik Finance, `GET /api/v1/payroll/{payroll_id}` milik HRM); KPI dari CRM (`GET /api/v1/kpi` milik CRM). API key per kelompok. Rinciannya di `services/hrm-api/README.md`. Kontrak bersama monorepo tetap dilayani `services/hrm-api`.
 - Hubungan HRM dengan Finance untuk biaya penggajian dan insentif mengikuti kesepakatan notulen: HRM mengelola penggajian, Finance mencatatnya sebagai pengeluaran. Event `payroll.approved` masih dikirim `shared/events.py` untuk sementara dan belum ada di `contracts/`; tim HRM dan Finance mendefinisikannya sendiri.
 
 ## Backlog
 
 Temuan review `services/hrm-api` per 2026-11-25. **P0** dikerjakan lebih dulu.
-
-Status per 2026-12-11: semua P0 dan P1 selesai di `services/hrm-api` (tes di `services/hrm-api/tests`), kecuali event `employee.hired`, `employee.terminated`, dan `leave.approved` yang belum ada di `contracts/` sehingga belum diterbitkan. P2 selesai kecuali cek anggaran pengajuan tenaga kerja (butuh API Finance); sementara pengajuan dibatasi untuk manajer dan Direktur.
 
 | Prioritas | Temuan | Lokasi |
 | :--- | :--- | :--- |
@@ -79,9 +80,6 @@ Perhitungan payroll (gaji pokok, tunjangan operasional, insentif, BPJS, PPh 21, 
 
 ## Open items
 
-- Endpoint payroll Finance dan KPI CRM untuk HRM asli belum ada di `contracts/`. Tim HRM, Finance, dan CRM menyepakatinya langsung (bentuk JSON di `services/hrm-api/README.md`); kalau ingin dimasukkan ke `contracts/`, perlu PR area bersama yang disetujui keempat track.
-- Kontrak event `employee.hired`, `employee.terminated`, dan `leave.approved` (PR area bersama) sebelum HRM menerbitkannya.
-
 - Ketentuan insentif marketing dari penggunaan kode referral (notulen, catatan diskusi berikutnya).
 - Rincian komponen gaji (notulen B3) dibuat tim HRM.
 
@@ -89,16 +87,15 @@ Perhitungan payroll (gaji pokok, tunjangan operasional, insentif, BPJS, PPh 21, 
 
 - dari scm, 2026-11-27: konfirmasi nama role `FINANCE_MANAGER` dan `DIRECTOR` di JWT agar keduanya bisa menyetujui PO di `scm-web`.
 - dari scm, 2026-12-02: tambahkan di seed HRM satu akun `PROCUREMENT_STAFF` dan satu akun `WAREHOUSE_STAFF` (departemen `DEP-SCM`). Saat ini hanya ada `scm.manager` (SCM_MANAGER), sedangkan pembuat PO tidak boleh menyetujui PO-nya sendiri, jadi demo pengadaan dan penerimaan barang (`tracks/scm/demo.md`) butuh akun kedua.
+  - 2026-12-11: terpenuhi di upstream — `dewi` (EMP-0008, `PROCUREMENT_STAFF`) dan `wulan` (EMP-0048, `WAREHOUSE_STAFF`), dibuat oleh `python cli.py akun-mitra` saat container start.
 
 ## Decisions
 
+- 2026-12-11: halaman Koneksi Layanan menyimpan base URL layanan lain di tabel `service_endpoints`; perubahan langsung dipakai untuk HTTP dan event keluar.
+- 2026-12-11: bonus referral Rp10.000 per pemakaian kode masuk payroll sebagai komponen `BONUS_REFERRAL`.
 - 2026-11-25: akun staf dibuat HR; referral dicatat di HRM sebagai dasar poin kinerja; baseline tidak mengatur payroll atau tunjangan.
-- 2026-12-11: menjawab permintaan scm 2026-11-27: nama role di JWT adalah `FINANCE_MANAGER` dan `DIRECTOR` (sama dengan `shared/auth.py`).
-- 2026-12-11: menjawab permintaan scm 2026-12-02: seed HRM menambah `EMP-0021` Bagas Wicaksono (`PROCUREMENT_STAFF`, `procurement@telconusa.id`) dan `EMP-0022` Wulan Sari (`WAREHOUSE_STAFF`, `gudang@telconusa.id`), departemen `DEP-SCM`, password seed sama. Seed kini punya satu akun untuk setiap role di `EMPLOYEE_ROLES`.
-- 2026-12-11: `is_busy` dan `open_tickets` dihitung dari `ticket.assigned` dan `ticket.resolved`; penugasan ulang memindahkan tiket ke teknisi baru. `is_available` dari HR hanya tanda libur atau izin mendadak. Karyawan dengan cuti disetujui hari ini tidak muncul di daftar tersedia dan berstatus `ON_LEAVE`.
-- 2026-12-11: `referral.used` hanya mencatat pelanggan dan poin kinerja; nilai uang insentif tidak dihitung sampai ketentuannya disepakati (Open items).
-- 2026-12-11: galat HRM memakai format baku `error` dan tetap menyertakan `detail` berisi pesan yang sama, karena halaman login semua web membaca `data.detail`.
-- 2026-12-11: integrasi HRM asli disederhanakan jadi data karyawan untuk ketiga kelompok, payroll (HRM mengirim rincian ke Finance, mengambil invoice, menandai lunas), dan KPI dari CRM. HRM asli tidak lagi meniru kontrak login, referral, dan event tiket; itu tetap di `services/hrm-api`. Override `compose.hrm-remote.yml` dihapus.
+- 2026-12-11: implementasi HRM memakai upstream `raphaeladikara/hrm-iak` (commit `062e1d4`), di-vendor ke `services/hrm-api` di atas PostgreSQL, dashboard upstream menggantikan `apps/hrm-web`. Rencana, bukti, dan matriks konektivitas: `tracks/hrm/integration-spec.md`.
+- 2026-12-11: drill integrasi langsung lulus — order CRM dengan referral tercatat di `hrm.pemakaian_referral`, `workorder.assigned`/`kit.reconciled` menandai teknisi sibuk/bebas, `technician.rated` tersimpan, dan `payroll.approved` memposting jurnal Finance yang balance. Event kontrak baru tetap `MOCKED` sampai CRM pindah dari nama `workorder.*`.
 
 ## Cara membaca status
 

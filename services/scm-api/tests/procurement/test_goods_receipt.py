@@ -9,7 +9,7 @@ SMALL = 5
 def approved_po(create_po, decide):
     def _make(qty=SMALL, item_sku="ONT-01"):
         po_no = create_po(qty, item_sku)
-        assert decide(po_no, "SCM_MANAGER").json()["status"] == "APPROVED"
+        assert decide(po_no, "FINANCE_MANAGER").json()["status"] == "APPROVED"
         return po_no
 
     return _make
@@ -87,3 +87,35 @@ def test_idempotent_receipt(approved_po, receive, seeded_db):
     first = receive(po_no, 2, key="gr-1")
     assert receive(po_no, 2, key="gr-1").json() == first.json()
     assert _physical(seeded_db) == before + 2
+
+
+def test_receipt_publishes_goods_received_with_the_created_receipt(approved_po, receive, events_of, validate_event):
+    po_no = approved_po(2)
+
+    response = receive(po_no, 2)
+
+    assert response.status_code == 201, response.text
+    (event_type, data), = events_of("goods.received")
+    assert event_type == "goods.received"
+    assert data["gr_no"] == response.json()["gr_no"]
+    assert data["po_no"] == po_no
+    assert data["vendor_code"] == "VEN-0001"
+    assert data["warehouse_code"] == "WH-BDG"
+    assert data["lines"] == [{"item_sku": "ONT-01", "qty": 2, "unit_cost": 350_000}]
+    assert data["total_value"] == 700_000
+    assert data["received_at"].endswith("+07:00")
+    validate_event("goods.received", data)
+
+
+def test_each_receipt_publishes_its_own_goods_received(approved_po, receive, events_of):
+    po_no = approved_po(5)
+
+    first = receive(po_no, 2)
+    second = receive(po_no, 3)
+
+    rows = events_of("goods.received")
+    assert [data["gr_no"] for _, data in rows] == [first.json()["gr_no"], second.json()["gr_no"]]
+    assert [(data["lines"], data["total_value"]) for _, data in rows] == [
+        ([{"item_sku": "ONT-01", "qty": 2, "unit_cost": 350_000}], 700_000),
+        ([{"item_sku": "ONT-01", "qty": 3, "unit_cost": 350_000}], 1_050_000),
+    ]

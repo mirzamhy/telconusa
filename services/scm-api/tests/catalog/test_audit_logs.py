@@ -78,14 +78,14 @@ def test_po_decision_appears_with_actor_and_correlation_id(client, auth, seeded_
     po_no = created.json()["po_no"]
 
     response = client.post(
-        f"/api/v1/purchase-orders/{po_no}/{decision}", json={"comment": "Cek vendor"}, headers=auth("SCM_MANAGER", sub="EMP-0020")
+        f"/api/v1/purchase-orders/{po_no}/{decision}", json={"comment": "Cek vendor"}, headers=auth("FINANCE_MANAGER", sub="EMP-0030")
     )
     assert response.status_code == 200, response.text
 
     rows = _logs(client, auth, f"?entity=PurchaseOrder&entity_id={po_no}").json()
     decided = [row for row in rows if row["action"] == f"purchase_order.{decision}"]
     assert len(decided) == 1
-    assert (decided[0]["actor"], decided[0]["role"]) == ("EMP-0020", "SCM_MANAGER")
+    assert (decided[0]["actor"], decided[0]["role"]) == ("EMP-0030", "FINANCE_MANAGER")
     assert decided[0]["correlation_id"] == po_no
     assert decided[0]["detail"]["comment"] == "Cek vendor"
     assert decided[0]["detail"]["status"] == ("APPROVED" if decision == "approve" else "REJECTED")

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CRM_API, CRM_MANAGER_ROLES, HRM_API, buildEmployeeSsoUrl, clearAuth, formatIDR, getAuth } from "@/lib/auth";
+import { CRM_API, CRM_MANAGER_ROLES, buildEmployeeSsoUrl, clearAuth, formatIDR, getAuth } from "@/lib/auth";
 
 export default function CRMManagerDashboardPage() {
   const router = useRouter();
@@ -25,7 +25,10 @@ export default function CRMManagerDashboardPage() {
       return;
     }
     if (res.ok) setData(await res.json());
-    fetch(`${HRM_API}/api/v1/employees/available?role=TECHNICIAN`, { cache: "no-store" })
+    fetch(`${CRM_API}/api/v1/technicians/available`, {
+      headers: { Authorization: `Bearer ${t}` },
+      cache: "no-store",
+    })
       .then((r) => (r.ok ? r.json() : []))
       .then(setTechs)
       .catch(() => {});
@@ -55,6 +58,22 @@ export default function CRMManagerDashboardPage() {
     }
   }
 
+  async function assignTicket(ticketCode: string, techCode: string) {
+    if (!token || !techCode) return;
+    const res = await fetch(`${CRM_API}/api/v1/tickets/${ticketCode}/assign`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ technician_employee_id: techCode }),
+    });
+    if (res.ok) {
+      setMsg(`Keluhan ${ticketCode} diteruskan ke teknisi ${techCode}.`);
+      load(token);
+    } else {
+      const err = await res.json().catch(() => null);
+      setMsg(err?.detail || "Gagal menugaskan teknisi untuk keluhan ini.");
+    }
+  }
+
   const orders = (data?.orders || []).filter((o: any) => orderFilter === "ALL" || o.status === orderFilter);
 
   return (
@@ -74,6 +93,11 @@ export default function CRMManagerDashboardPage() {
             <Link href="/teknisi" className="px-3 py-2 rounded-xl border border-slate-200 font-semibold hover:border-[#E11D2E]">
               Dispatch Teknisi
             </Link>
+            {["CRM_MANAGER", "DIRECTOR"].includes(user?.role) && (
+              <Link href="/pengaturan" className="px-3 py-2 rounded-xl border border-slate-200 font-semibold hover:border-[#E11D2E]">
+                Koneksi Layanan
+              </Link>
+            )}
             <a href={buildEmployeeSsoUrl(token)} className="px-3.5 py-2 rounded-xl bg-slate-900 text-white font-bold">
               Portal Karyawan Saya
             </a>
@@ -176,18 +200,22 @@ export default function CRMManagerDashboardPage() {
                     <td className="p-3 font-mono-num font-semibold">{w.technician_employee_id || "Belum ada"}</td>
                     <td className="p-3"><span className="px-2 py-0.5 rounded bg-slate-100 text-xs font-bold">{w.installation_status}</span></td>
                     <td className="p-3 text-right">
-                      <select
-                        defaultValue=""
-                        onChange={(e) => assignTech(w.id, e.target.value)}
-                        className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
-                      >
-                        <option value="" disabled>Pilih Teknisi Tersedia...</option>
-                        {techs.map((t) => (
-                          <option key={t.employee_code} value={t.employee_code}>
-                            {t.employee_code} · {t.full_name} ({t.city_code})
-                          </option>
-                        ))}
-                      </select>
+                      {w.installation_status === "COMPLETED" ? (
+                        <span className="text-xs font-semibold text-emerald-700">✓ Selesai</span>
+                      ) : (
+                        <select
+                          defaultValue=""
+                          onChange={(e) => assignTech(w.id, e.target.value)}
+                          className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                        >
+                          <option value="" disabled>Pilih Teknisi Tersedia...</option>
+                          {techs.map((t) => (
+                            <option key={t.employee_code} value={t.employee_code}>
+                              {t.employee_code} · {t.full_name} ({t.city_code})
+                            </option>
+                          ))}
+                        </select>
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -203,21 +231,46 @@ export default function CRMManagerDashboardPage() {
               Tiket Keluhan &amp; Layanan CS (Dari Landing &amp; Portal)
             </div>
             <div className="divide-y divide-slate-100">
-              {(data?.tickets || []).map((t: any) => (
-                <div key={t.ticket_code} className="p-4 text-xs flex justify-between items-start gap-3">
-                  <div>
-                    <div className="font-mono-num font-bold">
-                      {t.ticket_code} · {t.customer_name}{" "}
-                      <span className="font-normal text-slate-400">({t.customer_email || t.customer_code})</span>
+              {(data?.tickets || []).map((t: any) => {
+                const open = t.status === "OPEN" || t.status === "REOPENED";
+                return (
+                  <div key={t.ticket_code} className="p-4 text-xs space-y-2">
+                    <div className="flex justify-between items-start gap-3">
+                      <div>
+                        <div className="font-mono-num font-bold">
+                          {t.ticket_code} · {t.customer_name}{" "}
+                          <span className="font-normal text-slate-400">({t.customer_email || t.customer_code})</span>
+                        </div>
+                        <div className="font-semibold text-slate-800 mt-0.5">{t.subject}</div>
+                        {t.description && <div className="text-slate-500 mt-0.5">{t.description}</div>}
+                        <div className="text-slate-500 mt-1">
+                          {t.assigned_technician_id ? `Teknisi: ${t.assigned_technician_id}` : "Belum ada teknisi"}
+                        </div>
+                      </div>
+                      <span className="px-2.5 py-1 rounded bg-rose-50 text-[#BE123C] font-bold shrink-0">
+                        {t.priority} · {t.status}
+                      </span>
                     </div>
-                    <div className="font-semibold text-slate-800 mt-0.5">{t.subject}</div>
-                    {t.description && <div className="text-slate-500 mt-0.5">{t.description}</div>}
+                    {open && (
+                      <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+                        <span className="font-semibold text-slate-600">Tindak lanjut:</span>
+                        <select
+                          defaultValue=""
+                          onChange={(e) => assignTicket(t.ticket_code, e.target.value)}
+                          className="rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                        >
+                          <option value="" disabled>Kirim teknisi...</option>
+                          {techs.map((tech) => (
+                            <option key={tech.employee_code} value={tech.employee_code}>
+                              {tech.employee_code} · {tech.full_name} ({tech.city_code})
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
                   </div>
-                  <span className="px-2.5 py-1 rounded bg-rose-50 text-[#BE123C] font-bold shrink-0">
-                    {t.priority} · {t.status}
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 

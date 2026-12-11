@@ -7,8 +7,8 @@ import { CRM_STAFF_ROLES, HRM_API, saveAuth } from "@/lib/auth";
 
 export default function CRMStaffLoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("crm.manager@telconusa.id");
-  const [password, setPassword] = useState("telconusa123");
+  const [email, setEmail] = useState("teguh@telkonusa.test");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -24,7 +24,7 @@ export default function CRMStaffLoginPage() {
         body: JSON.stringify({ email: email.trim(), password }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Email atau password karyawan salah");
+      if (!res.ok) throw new Error(data.error?.message || data.detail || "Email atau password karyawan salah");
 
       const role = data.user.role;
       if (!CRM_STAFF_ROLES.includes(role)) {
@@ -70,7 +70,7 @@ export default function CRMStaffLoginPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">Email Karyawan (@telconusa.id)</label>
+            <label className="block text-xs font-bold text-slate-700 mb-1">Email Karyawan (@telkonusa.test)</label>
             <input
               required
               type="email"
@@ -103,20 +103,20 @@ export default function CRMStaffLoginPage() {
 
         <div className="mt-6 pt-4 border-t border-slate-100">
           <div className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
-            Akun Demo Internal CRM (Pass: telconusa123):
+            Akun Demo (password: HRM_DEMO_PASSWORD):
           </div>
           <div className="flex flex-wrap gap-1.5">
-            <button type="button" onClick={() => { setEmail("crm.manager@telconusa.id"); setPassword("telconusa123"); }} className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-rose-50 text-[11px] font-semibold cursor-pointer">
-              Dewi (Manajer CRM)
+            <button type="button" onClick={() => setEmail("teguh@telkonusa.test")} className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-rose-50 text-[11px] font-semibold cursor-pointer">
+              Teguh (Manajer CRM)
             </button>
-            <button type="button" onClick={() => { setEmail("rina@telconusa.id"); setPassword("telconusa123"); }} className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-rose-50 text-[11px] font-semibold cursor-pointer">
+            <button type="button" onClick={() => setEmail("rina@telkonusa.test")} className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-rose-50 text-[11px] font-semibold cursor-pointer">
               Rina (Teknisi)
             </button>
-            <button type="button" onClick={() => { setEmail("budi@telconusa.id"); setPassword("telconusa123"); }} className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-rose-50 text-[11px] font-semibold cursor-pointer">
-              Budi (Marketing)
+            <button type="button" onClick={() => setEmail("nadia@telkonusa.test")} className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-rose-50 text-[11px] font-semibold cursor-pointer">
+              Nadia (CS Agent)
             </button>
-            <button type="button" onClick={() => { setEmail("direktur@telconusa.id"); setPassword("telconusa123"); }} className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-rose-50 text-[11px] font-semibold cursor-pointer">
-              Direktur
+            <button type="button" onClick={() => setEmail("hendra@telkonusa.test")} className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-rose-50 text-[11px] font-semibold cursor-pointer">
+              Hendra (Direktur)
             </button>
           </div>
           <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">

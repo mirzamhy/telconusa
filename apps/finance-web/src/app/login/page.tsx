@@ -6,8 +6,8 @@ import { FINANCE_ROLES, HRM_API, saveAuth } from "@/lib/auth";
 
 export default function FinanceLoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("finance.manager@telconusa.id");
-  const [password, setPassword] = useState("telconusa123");
+  const [email, setEmail] = useState("maya@telkonusa.test");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -22,7 +22,7 @@ export default function FinanceLoginPage() {
         body: JSON.stringify({ email, password }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Email atau password salah");
+      if (!res.ok) throw new Error(data.error?.message || data.detail || "Email atau password salah");
       if (!FINANCE_ROLES.includes(data.user.role)) {
         throw new Error(`Akun Anda (${data.user.role}) tidak memiliki izin ke Finance Accounting Suite. Gunakan Portal Karyawan (:3002/karyawan) atau dashboard divisi Anda.`);
       }
@@ -69,13 +69,16 @@ export default function FinanceLoginPage() {
           </button>
         </form>
 
-        <div className="mt-6 pt-4 border-t border-slate-100 flex flex-wrap gap-2 text-[11px]">
-          <button type="button" onClick={() => { setEmail("finance.manager@telconusa.id"); setPassword("telconusa123"); }} className="px-2.5 py-1 rounded-lg bg-rose-50 text-[#9F1239] font-bold cursor-pointer">
-            Mirza (Manajer Keuangan)
-          </button>
-          <button type="button" onClick={() => { setEmail("direktur@telconusa.id"); setPassword("telconusa123"); }} className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold cursor-pointer">
-            Hendra (Direktur Utama)
-          </button>
+        <div className="mt-6 pt-4 border-t border-slate-100 text-[11px]">
+          <div className="text-slate-400 mb-2">Akun demo (password: HRM_DEMO_PASSWORD):</div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setEmail("maya@telkonusa.test")} className="px-2.5 py-1 rounded-lg bg-rose-50 text-[#9F1239] font-bold cursor-pointer">
+              Maya (Manajer Keuangan)
+            </button>
+            <button type="button" onClick={() => setEmail("hendra@telkonusa.test")} className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold cursor-pointer">
+              Hendra (Direktur Utama)
+            </button>
+          </div>
         </div>
       </div>
     </div>

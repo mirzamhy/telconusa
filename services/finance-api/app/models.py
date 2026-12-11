@@ -37,6 +37,7 @@ class Invoice(Base):
     id = Column(String(36), primary_key=True, default=gen_uuid)
     invoice_no = Column(String(24), nullable=False, unique=True)
     order_no = Column(String(24), nullable=True, unique=True)
+    subscription_code = Column(String(20), nullable=True)
     customer_code = Column(String(20), nullable=False)
     customer_name = Column(String(120), nullable=False)
     business_line = Column(String(15), nullable=False)
@@ -52,6 +53,16 @@ class Invoice(Base):
     status = Column(String(20), nullable=False, default="ISSUED")
     version = Column(Integer, nullable=False, default=1)
     created_at = Column(DateTime, server_default=func.now())
+
+
+class Payment(Base):
+    __tablename__ = "payments"
+    id = Column(String(36), primary_key=True, default=gen_uuid)
+    payment_no = Column(String(24), nullable=False, unique=True)
+    invoice_no = Column(String(24), ForeignKey("invoices.invoice_no"), nullable=False)
+    amount = Column(BigInteger, nullable=False)
+    bank_reference = Column(String(80), nullable=False)
+    paid_at = Column(DateTime, server_default=func.now())
 
 
 class VendorBill(Base):

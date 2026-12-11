@@ -2,9 +2,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from shared.config import settings
+from shared.endpoint_admin import make_router as make_endpoint_router, startup_load as load_endpoints
 from shared.schemas import HealthResponse, now_wib_iso
 
 from app.assets.router import router as assets_router
+from app.database import SessionLocal, get_db
 from app.catalog.router import router as catalog_router
 from app.core.errors import install_error_handlers
 from app.core.events import events_router
@@ -28,6 +30,12 @@ app.add_middleware(
     allow_headers=["*"],
 )
 install_error_handlers(app)
+app.include_router(make_endpoint_router(get_db, ("SCM_MANAGER", "DIRECTOR"), ("crm", "hrm", "finance")))
+
+
+@app.on_event("startup")
+def _load_endpoint_overrides() -> None:
+    load_endpoints(SessionLocal)
 
 app.include_router(events_router)
 app.include_router(stock_router)

@@ -88,7 +88,7 @@ Setiap status hanya boleh diubah oleh modul pemiliknya. Modul lain meminta lewat
 
 Aturan khusus:
 
-- **`PENDING_STOCK` milik SCM.** Status tiket tidak berubah karena stok kurang. CRM menampilkan `materials_status` sebagai bidang baca-saja yang diperbarui dari event `stockrequest.*` dan `stock.*`. Nilainya: `NOT_REQUESTED`, `REQUESTED`, `READY_TO_ISSUE`, `PENDING_STOCK`, `ISSUED`, `RETURNED`.
+- **`PENDING_STOCK` milik SCM.** Status tiket tidak berubah karena stok kurang. CRM menampilkan `materials_status` sebagai bidang baca-saja yang diperbarui dari event `stockrequest.*` dan `stock.*`. Nilainya: `NOT_REQUESTED`, `REQUESTED`, `READY_TO_ISSUE`, `PENDING_STOCK`, `ISSUED`, `RETURNED`, `CANCELLED`.
 - **`WITH_TECHNICIAN` hanya diubah staf SCM** saat barang dikeluarkan, bukan oleh teknisi.
 - **`installation_label`** adalah label baca-saja untuk pelanggan, diturunkan CRM dari status tiket: `OPEN` → *Menunggu penugasan*; `ASSIGNED` dan `IN_PROGRESS` → *Sedang diproses*; `RESOLVED` dan `CLOSED` → *Selesai*. Ini bukan status baru.
 - **Invoice dibuat Finance** sebagai `DRAFT`, dikirim staf AR (`ISSUED`), lalu pembayaran dicek ulang dan dikonfirmasi staf AR (`PAID`). CRM tidak membuat atau mengubah invoice.

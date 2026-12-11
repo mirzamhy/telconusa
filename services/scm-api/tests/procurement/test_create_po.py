@@ -27,11 +27,11 @@ def test_create_po_returns_contract_response(client, auth, seeded_db):
 @pytest.mark.parametrize(
     "price,roles",
     [
-        (5_000_000, ["SCM_MANAGER"]),
-        (10_000_000, ["SCM_MANAGER"]),
-        (35_000_000, ["SCM_MANAGER", "FINANCE_MANAGER"]),
-        (100_000_000, ["SCM_MANAGER", "FINANCE_MANAGER"]),
-        (150_000_000, ["SCM_MANAGER", "FINANCE_MANAGER", "DIRECTOR"]),
+        (5_000_000, ["FINANCE_MANAGER"]),
+        (10_000_000, ["FINANCE_MANAGER"]),
+        (35_000_000, ["FINANCE_MANAGER"]),
+        (100_000_000, ["FINANCE_MANAGER"]),
+        (150_000_000, ["FINANCE_MANAGER", "DIRECTOR"]),
     ],
 )
 def test_required_roles_follow_total(price, roles):

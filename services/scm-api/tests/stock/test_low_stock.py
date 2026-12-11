@@ -44,3 +44,26 @@ def test_pending_request_reserves_nothing_so_it_triggers_no_low_stock_request(se
     send("ticket.created", make_ticket())
     assert procurement.low_stock == []
     assert len(procurement.requests) == 1
+
+
+def test_crossing_the_rop_publishes_stock_low_with_the_purchase_request(send, seeded_db, procurement, make_ticket, events_of, validate_event):
+    drain(seeded_db, 10)  # ONT tersedia 10 = ROP
+
+    send("ticket.created", make_ticket("TKT-000001"))  # tersedia 9, di bawah ROP 10
+
+    (event_type, data), = events_of("stock.low")
+    assert event_type == "stock.low"
+    assert set(data) == {"item_sku", "warehouse_code", "qty_available", "reorder_point", "purchase_request_no"}
+    assert data == {
+        "item_sku": "ONT-01",
+        "warehouse_code": "WH-BDG",
+        "qty_available": 9,
+        "reorder_point": 10,
+        "purchase_request_no": "PR-LOW-0001",
+    }
+    validate_event("stock.low", data)
+
+
+def test_stock_above_the_rop_publishes_no_stock_low(send, seeded_db, procurement, make_ticket, events_of):
+    send("ticket.created", make_ticket())
+    assert events_of("stock.low") == []

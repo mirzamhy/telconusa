@@ -1,0 +1,97 @@
+{% extends "dasar.html" %}
+{% import "_komponen.html" as k %}
+{% block sub %}Buat, hitung, dan pantau periode payroll sampai dibayar Finance{% endblock %}
+{% block isi %}
+{% set p = pilih %}
+{% if p %}
+<div class="grid k4">
+      {{ k.kpi('Karyawan', 'users', p.ringkas.orang, '', '', p.pusat_biaya|length ~ ' pusat biaya') }}
+      {{ k.kpi('Gaji kotor', 'money', jt(p.ringkas.bruto), 'jt', k.tren_lalu(p.ringkas.bruto, p.lalu.bruto if p.lalu else 0), (p.sebelum.kode_periode ~ ' ' ~ jt(p.lalu.bruto) ~ ' jt') if p.lalu else 'periode pertama') }}
+      {{ k.kpi('Gaji bersih', 'money', jt(p.ringkas.bersih), 'jt', k.tren_lalu(p.ringkas.bersih, p.lalu.bersih if p.lalu else 0), 'yang ditransfer Finance') }}
+      {{ k.kpi('Biaya perusahaan', 'slider', jt(p.ringkas.biaya), 'jt', k.tren_lalu(p.ringkas.biaya, p.lalu.biaya if p.lalu else 0, False), 'gaji kotor + iuran perusahaan') }}
+</div>
+{% endif %}
+<div class="grid g-sisi rata-atas">
+  <div class="grid">
+    <section class="card"><div class="card-h"><h2>Periode</h2></div>
+      {% if daftar %}<div class="list">{% for r in daftar %}
+        <a class="row pilih-baris{% if p and r.kode_periode == p.kode_periode %} aktif{% endif %}" href="/payroll?p={{ r.kode_periode }}">
+          <span class="tile">{{ ikon('money') }}</span>
+          <div class="t"><b>{{ r.kode_periode }}</b><span>{{ r.orang }} orang · {{ rupiah(r.biaya) }}</span></div>{{ k.pil_status(r.status_periode) }}</a>
+      {% endfor %}</div>
+      {% else %}{{ k.kosong('Belum ada periode', 'Buat periode pertama di bawah.', 'money', 'netral') }}{% endif %}
+    </section>
+    {% if boleh_ubah %}
+    <section class="card"><div class="card-h"><h2>Periode baru</h2></div>
+      <form class="form-kolom" method="post" action="/payroll/baru" data-sibuk>
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="field"><label for="kode">Kode</label><input id="kode" name="kode" value="{{ usul.kode }}" required pattern="PAY-[0-9]{4}-[0-9]{2}"></div>
+        <div class="dua"><div class="field"><label for="mulai">Mulai</label><input id="mulai" type="date" name="mulai" value="{{ usul.mulai }}" required></div>
+          <div class="field"><label for="akhir">Akhir</label><input id="akhir" type="date" name="akhir" value="{{ usul.akhir }}" required></div></div>
+        <div class="field"><label for="bayar">Rencana bayar</label><input id="bayar" type="date" name="bayar" value="{{ usul.bayar }}" required></div>
+        <button class="btn p">{{ ikon('plus') }}Buat periode</button>
+      </form>
+    </section>
+    {% endif %}
+  </div>
+
+  <div class="grid">
+  {% if p %}
+    <section class="card">
+      <div class="card-h"><h2>Tahap periode {{ p.kode_periode }} · {{ tgl(p.periode_mulai) }}–{{ tgl(p.periode_akhir) }} {{ p.periode_akhir.year }}</h2><span class="sp"></span>
+        <span class="faint kecil">bayar {{ tgl(p.tgl_bayar_rencana) }}</span>{{ k.pil_status(p.status_periode) }}</div>
+      <ol class="steps">{% for t in p.tahap %}
+        <li class="step {{ t.keadaan }}"><span class="bul">{% if t.keadaan == 'done' %}{{ ikon('ok') }}{% else %}{{ loop.index }}{% endif %}</span><b>{{ t.judul }}</b><span>{{ t.ket }}</span></li>
+      {% endfor %}</ol>
+      {% for a in p.persetujuan %}
+        <div class="note mt-s">{{ ikon('check' if a.keputusan == 'DISETUJUI' else 'alert') }}<span>{{ 'Disetujui' if a.keputusan == 'DISETUJUI' else 'Dikembalikan' }} tahap {{ a.tahap }} oleh {{ a.nama }} {{ tgl(a.waktu_keputusan) }}{% if a.catatan %}: {{ a.catatan }}{% endif %}</span></div>
+      {% endfor %}
+      {% if boleh_ubah %}<div class="aju-a mt">
+        {% if p.status_periode == 'DRAFT' %}
+          <form method="post" action="/payroll/{{ p.periode_payroll_id }}/tarik-finance" data-sibuk><input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="btn s">{{ ikon('refresh') }}Tarik komisi dan pinjaman dari Finance</button></form>
+          <form method="post" action="/payroll/{{ p.periode_payroll_id }}/hitung" data-sibuk><input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="btn p">{{ ikon('slider') }}Hitung semua karyawan</button></form>
+        {% elif p.status_periode == 'CALCULATED' %}
+          <div class="note">{{ ikon('info') }}<span>Menunggu persetujuan Manajer HR. Anda yang menghitung tidak boleh menyetujui.</span></div>
+        {% elif p.status_periode in ('HR_APPROVED', 'FINANCE_APPROVED') %}
+          <div class="note">{{ ikon('info') }}<span>Data terkunci. Finance mentransfer gaji lalu mengirim payroll.paid, dan slip terbit otomatis.</span></div>
+        {% elif p.status_periode == 'PAID' %}
+          <form method="post" action="/payroll/{{ p.periode_payroll_id }}/kunci" data-sibuk><input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="btn s">{{ ikon('key') }}Kunci periode</button></form>
+        {% endif %}
+      </div>{% endif %}
+    </section>
+
+
+    <section class="card">
+      <div class="toolbar"><h2>Rincian per karyawan</h2>
+        {% if p.komisi_event %}<span class="faint kecil">commission.finalized diterima {{ tgl(p.komisi_event.dibuat_pada) }}</span>{% endif %}</div>
+      {% if p.karyawan %}<div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>Karyawan</th><th class="r">Hadir</th><th class="r">Lembur</th><th class="r">Finance</th><th class="r">Bonus referral</th><th class="r">Gaji kotor</th><th class="r">Potongan</th><th class="r">Gaji bersih</th><th>Transfer</th><th></th></tr></thead>
+        <tbody>{% for r in p.karyawan %}
+          <tr><td><div class="who">{{ k.av(r.nama, r.karyawan_id, 'sm') }}<div><b>{{ r.nama }}</b><span>{{ r.departemen }}</span></div></div></td>
+            <td class="r">{{ r.hari_hadir }}/{{ r.hari_kerja }}</td><td class="r">{{ rupiah(r.lembur) if r.lembur else '–' }}</td>
+            <td class="r">{{ rupiah(r.finance) if r.finance else '–' }}</td>
+            <td class="r">{{ rupiah(r.bonus_referral) if r.bonus_referral else '–' }}</td>
+            <td class="r">{{ rupiah(r.total_pendapatan) }}</td><td class="r neg">{{ rupiah(-r.total_potongan) }}</td><td class="r tebal">{{ rupiah(r.gaji_bersih) }}</td>
+            <td>{% if r.status_transfer %}{{ k.pil('ok' if r.status_transfer != 'GAGAL' else 'bad', r.status_transfer|capitalize) }}{% else %}<span class="faint">–</span>{% endif %}</td>
+            <td class="r"><a class="btn g sm" href="/slip/{{ r.payroll_karyawan_id }}">Rincian</a></td></tr>
+        {% endfor %}</tbody></table></div>
+      {% else %}{{ k.kosong('Belum dihitung', 'Tekan Hitung semua karyawan. Absensi, lembur yang disetujui, dan tarikan Finance dipakai sebagai masukan.', 'slider', 'netral') }}{% endif %}
+    </section>
+
+    {% if p.pusat_biaya %}
+    <section class="card"><div class="card-h"><h2>Ringkasan per pusat biaya</h2><span class="sp"></span><span class="faint kecil">yang dikirim ke Finance</span></div>
+      <div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>Pusat biaya</th><th>Departemen</th><th class="r">Orang</th><th class="r">Gaji kotor</th><th class="r">Gaji bersih</th><th class="r">Biaya perusahaan</th></tr></thead>
+        <tbody>{% for r in p.pusat_biaya %}<tr><td class="code">{{ r.kode_pusat_biaya }}</td><td class="tebal">{{ r.nama_departemen }}</td><td class="r">{{ r.jumlah_karyawan }}</td>
+          <td class="r">{{ rupiah(r.total_bruto) }}</td><td class="r">{{ rupiah(r.total_gaji_bersih) }}</td><td class="r tebal">{{ rupiah(r.total_biaya_perusahaan) }}</td></tr>{% endfor %}</tbody></table></div>
+    </section>
+    {% endif %}
+  {% else %}
+    <section class="card">{{ k.kosong('Belum ada periode', 'Buat periode payroll pertama.', 'money', 'netral') }}</section>
+  {% endif %}
+  </div>
+</div>
+{% endblock %}

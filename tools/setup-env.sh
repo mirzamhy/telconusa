@@ -5,7 +5,7 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ENV_FILE="$ROOT/.env"
-SECRETS=(JWT_SECRET HMAC_WEBHOOK_SECRET)
+SECRETS=(JWT_SECRET HMAC_WEBHOOK_SECRET HRM_DEMO_PASSWORD)
 
 if [ ! -f "$ENV_FILE" ]; then
   cp "$ROOT/.env.example" "$ENV_FILE"

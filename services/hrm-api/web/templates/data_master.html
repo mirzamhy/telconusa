@@ -1,0 +1,78 @@
+{% extends "dasar.html" %}
+{% import "_komponen.html" as k %}
+{% block sub %}Departemen, jabatan, dan area kerja yang dipakai data karyawan, payroll, dan absensi{% endblock %}
+{% block isi %}
+{% set LOKASI = {'KANTOR': 'Kantor', 'GUDANG': 'Gudang', 'AREA_LAYANAN': 'Area layanan'} %}
+<nav class="seg" aria-label="Bagian">{% for kunci, label in daftar_bagian %}
+  <a href="/data-master?tab={{ kunci }}" aria-current="{{ 'true' if bagian == kunci else 'false' }}">{{ label }}</a>{% endfor %}</nav>
+
+{% if bagian == 'departemen' %}
+<section class="card"><div class="card-h"><h2>Tambah departemen</h2></div>
+  <form class="form-grid" method="post" action="/data-master/departemen" data-sibuk>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="field"><label for="d-n">Nama departemen</label><input id="d-n" name="nama" required minlength="2"></div>
+    <div class="field"><label for="d-c">Kode pusat biaya</label><input id="d-c" name="pusat_biaya" required pattern="[Cc][Cc]-[0-9]{3}" placeholder="CC-900" title="Contoh CC-900"></div>
+    <div class="field"><label>&nbsp;</label><button class="btn p">{{ ikon('plus') }}Tambah</button></div>
+  </form>
+  <div class="faint kecil mt-s">Kode DEP-xx dibuat otomatis. Pusat biaya dipakai Finance untuk ringkasan biaya payroll.</div>
+</section>
+<section class="card"><div class="card-h"><h2>Departemen</h2></div>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>Kode</th><th>Nama</th><th>Pusat biaya</th><th class="num">Jabatan</th><th class="num">Karyawan aktif</th></tr></thead>
+    <tbody>{% for d in departemen %}<tr><td class="code">{{ d.kode }}</td><td class="tebal">{{ d.nama_departemen }}</td>
+      <td class="code">{{ d.kode_pusat_biaya }}</td><td class="num">{{ d.jumlah_jabatan }}</td><td class="num">{{ d.jumlah_karyawan }}</td></tr>
+    {% else %}<tr><td colspan="5">{{ k.kosong('Belum ada departemen', 'Tambah dari formulir di atas.', 'slider', 'netral') }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+
+{% elif bagian == 'jabatan' %}
+<section class="card"><div class="card-h"><h2>Tambah jabatan</h2></div>
+  <form class="form-grid" method="post" action="/data-master/jabatan" data-sibuk>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="field"><label for="j-n">Nama jabatan</label><input id="j-n" name="nama" required minlength="2"></div>
+    <div class="field"><label for="j-d">Departemen</label><select id="j-d" name="departemen_id" required>{% for d in departemen %}<option value="{{ d.departemen_id }}">{{ d.nama_departemen }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="j-k">Kelompok kerja</label><select id="j-k" name="kelompok">{% for x in kelompok_kerja %}<option value="{{ x }}">{{ x|capitalize }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="j-t">Tunjangan jabatan</label><input id="j-t" type="number" name="tunjangan" value="0" min="0" step="1000"></div>
+    <div class="field"><label>&nbsp;</label><button class="btn p">{{ ikon('plus') }}Tambah</button></div>
+  </form>
+  <div class="faint kecil mt-s">Kode POS-xx dibuat otomatis. Kelompok kerja menentukan shift dan aturan lembur.</div>
+</section>
+<section class="card"><div class="card-h"><h2>Jabatan</h2></div>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>Kode</th><th>Nama</th><th>Departemen</th><th>Kelompok</th><th class="num">Karyawan aktif</th><th>Tunjangan jabatan</th></tr></thead>
+    <tbody>{% for j in jabatan %}<tr><td class="code">{{ j.kode }}</td><td class="tebal">{{ j.nama_jabatan }}</td>
+      <td>{{ j.nama_departemen }}</td><td class="muted">{{ j.kelompok_kerja|capitalize }}</td><td class="num">{{ j.jumlah_karyawan }}</td>
+      <td><form class="baris-form" style="display:grid;gap:8px" method="post" action="/data-master/jabatan/{{ j.jabatan_id }}/tunjangan" data-sibuk>
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input class="input" type="number" name="tunjangan" value="{{ j.tunjangan_jabatan }}" min="0" step="1000" aria-label="Tunjangan {{ j.nama_jabatan }}" style="width:130px">
+        <button class="btn s sm">Simpan</button></form></td></tr>
+    {% else %}<tr><td colspan="6">{{ k.kosong('Belum ada jabatan', 'Tambah dari formulir di atas.', 'slider', 'netral') }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+
+{% else %}
+<section class="card"><div class="card-h"><h2>Tambah area kerja</h2></div>
+  <form class="form-grid" method="post" action="/data-master/area" data-sibuk>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="field"><label for="a-k">Kode</label><input id="a-k" name="kode" required pattern="[A-Za-z0-9\-]{3,20}" placeholder="AREA-SBY"></div>
+    <div class="field"><label for="a-n">Nama area</label><input id="a-n" name="nama" required minlength="2"></div>
+    <div class="field"><label for="a-c">Kota</label><input id="a-c" name="kota" required minlength="2"></div>
+    <div class="field"><label for="a-j">Jenis lokasi</label><select id="a-j" name="jenis">{% for x in jenis_lokasi %}<option value="{{ x }}">{{ LOKASI[x] }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="a-la">Latitude</label><input id="a-la" type="number" name="latitude" step="0.0001" min="-90" max="90" required></div>
+    <div class="field"><label for="a-lo">Longitude</label><input id="a-lo" type="number" name="longitude" step="0.0001" min="-180" max="180" required></div>
+    <div class="field"><label for="a-r">Radius absensi (m)</label><input id="a-r" type="number" name="radius" value="200" min="1"></div>
+    <div class="field"><label>&nbsp;</label><button class="btn p">{{ ikon('plus') }}Tambah</button></div>
+  </form>
+  <div class="faint kecil mt-s">Koordinat dan radius dipakai untuk cek lokasi saat absen masuk.</div>
+</section>
+<section class="card"><div class="card-h"><h2>Area kerja</h2></div>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>Kode</th><th>Nama</th><th>Kota</th><th>Jenis</th><th>Koordinat</th><th class="num">Radius</th><th class="num">Karyawan aktif</th></tr></thead>
+    <tbody>{% for a in area %}<tr><td class="code">{{ a.kode }}</td><td class="tebal">{{ a.nama_area }}</td><td>{{ a.kota }}</td>
+      <td class="muted">{{ LOKASI[a.jenis_lokasi] }}</td><td class="code">{{ '%.4f'|format(a.latitude) }}, {{ '%.4f'|format(a.longitude) }}</td>
+      <td class="num">{{ angka(a.radius_meter) }} m</td><td class="num">{{ a.jumlah_karyawan }}</td></tr>
+    {% else %}<tr><td colspan="7">{{ k.kosong('Belum ada area kerja', 'Tambah dari formulir di atas.', 'pin', 'netral') }}</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% endif %}
+{% endblock %}

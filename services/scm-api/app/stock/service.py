@@ -139,8 +139,20 @@ def _check_low_stock(db: Session, warehouse_code: str, item: Item, before: int, 
     """Saat stok tersedia menyeberang ke bawah ROP, minta PR `LOW_STOCK` (port menjaga satu PR terbuka)."""
     if before >= item.reorder_point > after:
         qty = max(item.reorder_point * 2 - after, 1)
-        ports.procurement.request_low_stock_purchase(
+        purchase_request_no = ports.procurement.request_low_stock_purchase(
             db, item_sku=item.sku, warehouse_code=warehouse_code, qty=qty, correlation_id=correlation_id
+        )
+        publish(
+            db,
+            "stock.low",
+            correlation_id,
+            {
+                "item_sku": item.sku,
+                "warehouse_code": warehouse_code,
+                "qty_available": after,
+                "reorder_point": item.reorder_point,
+                "purchase_request_no": purchase_request_no,
+            },
         )
 
 
@@ -646,6 +658,19 @@ def _release_and_cancel(db: Session, request: StockRequest, reason: str, actor: 
     request.reserved_until = None
     audit.record(
         db, actor, "stock_request.cancel", "StockRequest", request.stock_request_no, {"reason": reason}, request.ticket_code
+    )
+    # Alasan manual bebas teks dan tetap tersimpan di `cancel_reason`; event hanya membawa enum kontrak.
+    publish(
+        db,
+        "stockrequest.cancelled",
+        request.ticket_code,
+        {
+            "stock_request_no": request.stock_request_no,
+            "ticket_code": request.ticket_code,
+            "status": "CANCELLED",
+            "reason": "RESERVATION_EXPIRED" if reason == "RESERVATION_EXPIRED" else "MANUAL",
+            "cancelled_at": clock.to_wib_iso(clock.utcnow()),
+        },
     )
     if was_ready:  # stok yang dilepas bisa memenuhi permintaan lain yang menunggu
         for line in _base_lines(request):

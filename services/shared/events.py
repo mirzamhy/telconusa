@@ -36,7 +36,7 @@ EVENT_SUBSCRIBERS: dict[str, list[str]] = {
     "subscription.terminated": [settings.FINANCE_API_URL, settings.SCM_API_URL, settings.HRM_API_URL],
     "workorder.assigned": [settings.SCM_API_URL, settings.HRM_API_URL],
     "workorder.completed": [settings.SCM_API_URL, settings.HRM_API_URL],
-    "kit.reconciled": [settings.SCM_API_URL],
+    "kit.reconciled": [settings.SCM_API_URL, settings.HRM_API_URL],
     "invoice.overdue": [settings.CRM_API_URL],
     "commission.finalized": [settings.HRM_API_URL],
     "vendor.paid": [settings.SCM_API_URL],

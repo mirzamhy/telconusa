@@ -1,136 +1,171 @@
-# HRM API
+# API HRM TelkoNusa (FastAPI + Supabase + ngrok)
 
-Ada dua HRM:
+Kerangka API yang menghubungkan HRM dengan CRM, SCM, dan Finance sesuai Blueprint Integrasi.
+Penjelasan untuk kelompok lain ada di `../Dokumen/Rancangan Integrasi HRM.pdf` (ringkas) dan
+`../Dokumen/Panduan Integrasi HRM.pdf` (rinci).
 
-| | Untuk | Basis data |
-| :--- | :--- | :--- |
-| **`services/hrm-api`** (folder ini) | Kontrak bersama monorepo (`contracts/openapi/hrm.yaml`): login semua web, ketersediaan teknisi, data karyawan, referral, event tiket. Dipakai crm-web, scm-web, finance-web di Docker | MySQL di Docker |
-| **HRM asli** | Aplikasi HRM kelompok HRM (dashboard HR, absensi, cuti, payroll, rekrutmen) yang berjalan di laptop tim HRM dan dibuka lewat ngrok. Integrasinya: **data karyawan** untuk Finance, CRM, SCM; **payroll** dengan Finance; **KPI** dari CRM | PostgreSQL (Supabase) |
+API dijalankan di laptop salah satu anggota, lalu dibuka ke internet lewat ngrok supaya kelompok
+lain bisa memanggilnya. Database tetap di Supabase, jadi data tidak hilang walaupun laptop mati.
+Worker pengirim event ikut berjalan di dalam proses API, jadi cukup satu perintah.
 
-Layanan monorepo tetap memakai `services/hrm-api` untuk login dan data karyawan. HRM asli tidak lagi meniru
-kontrak itu, jadi `HRM_API_URL_INTERNAL` dan `NEXT_PUBLIC_HRM_API_URL` jangan diarahkan ke ngrok HRM asli.
+## Persiapan (sekali saja)
 
-## Integrasi dengan HRM asli
+1. Jalankan `../supabase/01` sampai `05` di SQL Editor Supabase (`06` hanya untuk demo).
+2. Salin `.env.example` menjadi `.env`, lalu isi minimal `DATABASE_URL` dan `JWT_SECRET`.
+   `DATABASE_URL` diambil dari Supabase > Connect > Transaction pooler (port 6543).
+3. Pasang ngrok dan sambungkan ke akun gratis (daftar di ngrok.com, ambil authtoken di dashboard):
 
-Semua panggilan memakai `Authorization: Bearer <API key>` dan header `ngrok-skip-browser-warning: 1`.
-
-**Cara menyambung**
-
-1. Tim HRM menjalankan `start.bat` dan memberi tiap kelompok **paket koneksi** dari halaman Koneksi modul HRM:
-   `HRM_API_URL=https://<domain-ngrok-hrm>` dan `HRM_API_KEY=hrm_<kelompok>_...` (key berbeda untuk tiap kelompok).
-2. Simpan keduanya di `.env` aplikasi kalian. Panggil `GET {HRM_API_URL}/api/v1/health` dengan key itu: jawabannya
-   `{"status": "ok", "caller": "SCM"}` dan halaman Koneksi HRM langsung menandai kalian tersambung.
-3. Finance dan CRM (SCM opsional) mengirim alamat ngrok dan API key aplikasi kalian ke tim HRM. HRM mengisinya
-   di halaman Koneksi dan langsung mengetes `GET /api/v1/health` kalian.
-
-Pakai domain tetap ngrok (gratis) supaya alamat tidak berganti; koneksi tersimpan dan tidak perlu diisi ulang.
-
-### Data karyawan (Finance, CRM, SCM)
-
-| Endpoint HRM | Isi |
-| :--- | :--- |
-| `GET /api/v1/employees` | Daftar karyawan. Saringan: `department` (`DEP-06` atau `CC-600`), `work_group` (`KANTOR`, `TEKNISI`, `SUPPORT`, `GUDANG`), `area`, `city`, `status` (default `ACTIVE`, atau `ALL`), `q` (nama), `available_on` (`YYYY-MM-DD`, buang yang cuti) |
-| `GET /api/v1/employees/{employee_id}` | Satu karyawan |
-| `GET /api/v1/departments` | Departemen, pusat biaya, jumlah karyawan aktif |
-
-```json
-{"total": 1, "data": [{"employee_id": "EMP-0048", "name": "Wulan Sari", "position": "Staf Gudang",
-  "position_code": "POS-16", "work_group": "GUDANG", "department_code": "DEP-07", "department": "Rantai Pasok",
-  "cost_center": "CC-700", "area_code": "GDG-BDG", "area_name": "Gudang Bandung", "city": "Bandung",
-  "email": "wulan@telkonusa.test", "phone": null, "status": "AKTIF", "manager_id": "EMP-0006", "join_date": "2024-06-03"}]}
+```powershell
+winget install ngrok.ngrok
+ngrok config add-authtoken <TOKEN>
 ```
 
-Contoh: CRM mencari teknisi Jakarta yang tidak cuti `?work_group=TEKNISI&city=Jakarta&available_on=2026-12-15`;
-SCM mencari staf gudang `?work_group=GUDANG`. Gaji dan rekening tidak pernah ada di data ini.
+   Akun gratis ngrok mendapat satu domain tetap (lihat menu Domains di dashboard). Tulis domain itu
+   di `.env` sebagai `NGROK_DOMAIN`, supaya alamat yang dibagikan ke kelompok lain tidak berubah.
 
-### Finance: payroll
+## Menjalankan
 
-HRM yang memulai. Setelah payroll disetujui Manajer HR, Staf Payroll HRM mengirim rincian pembayaran ke Finance,
-lalu mengambil invoice dari Finance, lalu menandai lunas di HRM (slip gaji terbit).
+```powershell
+.\jalankan.ps1
+```
 
-1. **HRM memanggil `POST /api/v1/payroll-requests` milik Finance**
+Skrip ini membuat `.venv` kalau belum ada, menyalakan API di port 5000, menunggu sampai
+`/api/v1/health` menjawab, lalu membuka tunnel ngrok. Selama skrip berjalan, laptop tidak akan
+sleep. Tekan Ctrl+C untuk mematikan API dan ngrok sekaligus.
 
-   ```json
-   {
-     "payroll_id": "PAY-2026-11",
-     "period_start": "2026-10-21", "period_end": "2026-11-20", "pay_date": "2026-11-28",
-     "status": "HR_APPROVED",
-     "employee_count": 1, "total_net_pay": 6432209, "total_employer_cost": 614400,
-     "employees": [
-       {"employee_id": "EMP-0042", "name": "Rina Marlina", "position": "Teknisi Lapangan",
-        "department": "Operasional", "cost_center": "CC-600",
-        "bank_name": "BANK CONTOH", "account_number": "0000000042", "account_name": "Rina Marlina",
-        "gross_pay": 6760115, "deductions": 327906, "net_pay": 6432209, "employer_cost": 614400}
-     ]
-   }
+Alamat publik muncul di baris `Forwarding` ngrok, bentuknya `https://<domain>.ngrok-free.dev`.
+Bagikan alamat ini ke kelompok lain. Dokumentasinya ada di `/docs`.
+
+Kalau hanya ingin mencoba di laptop sendiri tanpa ngrok:
+
+```powershell
+.\jalankan.ps1 -Lokal
+```
+
+Lalu buka `http://127.0.0.1:5000/docs`.
+
+Kalau PowerShell menolak menjalankan skrip, izinkan sekali untuk akun sendiri:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
+
+Hal yang perlu diingat:
+
+- Kelompok lain hanya bisa memanggil API selama laptop menyala dan `jalankan.ps1` berjalan.
+  Sebelum demo, nyalakan dulu dan buka `/api/v1/health` lewat alamat ngrok.
+- Event keluar yang belum terkirim tetap tersimpan di `catatan_event` dan dikirim begitu API
+  menyala lagi. Event dari kelompok lain yang datang saat API mati dikirim ulang oleh pengirimnya.
+- Port 5432 Supabase sering diblokir jaringan kampus. Pakai port 6543.
+- Supabase gratis mem-pause project yang seminggu tidak dipakai. Buka project-nya beberapa hari
+  sebelum demo.
+
+## Dashboard web
+
+Dashboard dibuka di alamat yang sama dengan API: `http://127.0.0.1:5000/` di laptop, atau alamat
+ngrok untuk orang lain. `/api/v1/...` tetap untuk kelompok lain, halaman lain untuk staf HR dan karyawan.
+Tampilannya dirancang untuk desktop. Font memakai font bawaan sistem (Segoe UI di Windows, SF Pro di
+Mac), sama seperti Notion, jadi tidak ada file font yang perlu diunduh.
+
+Akun pertama:
+
+```powershell
+.venv\Scripts\python cli.py buat-akun EMP-0002 sari --peran KARYAWAN,MANAJER_HR
+.venv\Scripts\python cli.py akun-demo    # 5 akun demo, password dari DEMO_PASSWORD
+```
+
+Selebihnya akun dibuat dari halaman Akun & peran.
+
+### Menambah halaman modul
+
+1. Di `web/menu.py`, cari entri menu modulnya dan kosongkan `rencana` (atau tambah entri baru).
+2. Buat folder `modules/<fitur>/` berisi `__init__.py`, `services.py` (kueri SQL), `router.py` (halaman),
+   dan `schemas.py` kalau ada nilai tetap atau model Pydantic:
+
+   ```python
+   # modules/<fitur>/router.py
+   from fastapi import APIRouter, Depends, Request
+
+   from web.akses import butuh_menu
+   from web.tampilan import render
+
+   from . import services
+
+   router = APIRouter(include_in_schema=False)
+
+   @router.get("/cuti-saya")
+   def cuti_saya(request: Request, p=Depends(butuh_menu("cuti_saya"))):
+       return render(request, "cuti/saya.html", aktif="cuti_saya", data=services.ambil_data(p.karyawan_id))
    ```
 
-   Jawab 200/201. Kalau Finance langsung menerbitkan invoice, sertakan isi invoice di jawaban (bentuk sama dengan langkah 2).
-   Kirim ulang dengan `payroll_id` yang sama berarti rincian diperbarui, bukan permintaan baru.
+3. Daftarkan router-nya di `pasang_web()` (`web/__init__.py`), sebelum `placeholder`.
+4. Buat template di `web/templates/<fitur>/` yang diawali `{% extends "dasar.html" %}` lalu
+   `{% import "_komponen.html" as k %}`, dan pakai makro `k.pil`, `k.av`, `k.strip`, `k.kosong`, `k.kartu_h`.
+5. Form POST wajib membawa `<input type="hidden" name="csrf" value="{{ csrf }}">` dan route-nya
+   memanggil `cek_csrf(request, csrf)`. Setelah berhasil, kembalikan `alihkan(url, "pesan toast")`.
 
-2. **HRM memanggil `GET /api/v1/payroll-requests/{payroll_id}` milik Finance**
+## Struktur folder
 
-   ```json
-   {"invoice_no": "INV-PAY-2026-11", "invoice_date": "2026-11-27", "amount": 6432209, "status": "ISSUED"}
-   ```
-
-   Sebelum invoice terbit, jawab 200 tanpa `invoice_no` (misalnya `{"status": "PENDING"}`). `amount` sebaiknya sama
-   dengan `total_net_pay`; kalau berbeda HRM menampilkan peringatan.
-
-3. Finance juga bisa menarik rincian yang sama kapan saja dari **`GET /api/v1/payroll/{payroll_id}` milik HRM**
-   (hanya dengan key Finance; 409 kalau payroll belum disetujui Manajer HR).
-
-Kalau API Finance belum siap, HRM bisa mengunduh rincian sebagai file JSON dan mencatat nomor invoice secara manual.
-
-### CRM: KPI
-
-**HRM memanggil `GET /api/v1/kpi?employee_id=EMP-0042&period=2026-Q4` milik CRM** saat Staf HR mengisi penilaian
-kinerja dengan sumber KPI dari CRM.
-
-```json
-{"score": 87.5, "kpi_id": "KPI-2026Q4-0042"}
+```
+api/
+  main.py              create_app(): API integrasi + dashboard dalam satu FastAPI
+  cli.py               perintah di luar server (buat akun, kirim event, ekspor OpenAPI)
+  jalankan.ps1         menyalakan API dan tunnel ngrok
+  openapi.json         kontrak API HRM untuk repo OpenAPI bersama
+  core/                dipakai semua modul
+    config.py          baca .env
+    db.py              pool koneksi PostgreSQL (Supabase)
+    errors.py          format galat API dan GagalPutus untuk aturan bisnis
+    keamanan.py        cek JWT + scope, tanda tangan HMAC webhook
+    sesi.py            hash password (Argon2), token sesi dashboard, pembatas login
+    waktu.py           zona waktu WIB
+  integrasi_api/       endpoint /api/v1 untuk CRM, SCM, Finance
+    router.py          gabungan semua endpoint + /health
+    schemas.py         bentuk request dan response (Pydantic), sumber /docs
+    token.py           POST /auth/token
+    karyawan.py        /employees/..., /departments, /attendance
+    payroll.py         /payroll-runs/{id}/summary, /payroll-runs/{id}/approval
+    event.py           POST /events (webhook masuk, cek HMAC, anti dobel)
+  modules/             fitur dashboard, satu folder per fitur
+    auth/              masuk dan keluar
+    akun/              akun & peran
+    beranda/           beranda tiap peran, angka penanda menu
+    karyawan/          tambah karyawan langsung, data karyawan, kontrak, offboarding
+    rekrutmen/         pelamar, seleksi, terima jadi karyawan, onboarding
+    absensi/           absensi saya, jadwal, kehadiran tim, shift, koreksi
+    cuti/              cuti & lembur, saldo cuti
+    kinerja/           penilaian, sertifikat, disiplin
+    master/            data master: departemen, jabatan (tunjangan), area kerja
+    persetujuan/       persetujuan atasan dan keputusan Manajer HR
+    payroll/           periode, slip, komponen; hitung.py (mesin hitung), finance.py (tarik data Finance)
+    integrasi/         log event; outbox.py (kirim event), klien.py (panggil API kelompok lain)
+  web/                 kerangka dashboard
+    __init__.py        pasang semua router modul
+    akses.py           cek login, peran, dan CSRF
+    menu.py            daftar menu per peran
+    tampilan.py        render template dan format angka/tanggal
+    templates/         HTML (Jinja2)
+    static/            CSS dan JS
+  scripts/uji_lokal.py menjalankan tes dengan PostgreSQL sementara
+  tests/
 ```
 
-`score` 0 sampai 100. Jawab 404 kalau karyawan atau periodenya tidak punya KPI.
+Isi tiap folder `modules/<fitur>/`: `router.py` berisi route halaman, `services.py` berisi kueri SQL,
+`schemas.py` berisi nilai tetap (status, tahap, pilihan), dan `models.py` hanya ada di modul yang
+punya struktur data sendiri (`auth`). Skema tabel tetap di `../supabase/*.sql`, tidak memakai ORM.
 
-### Catatan ngrok
+Kalau ada endpoint yang diubah, perbarui `openapi.json` dengan:
 
-- Akun ngrok gratis menampilkan halaman peringatan untuk lalu lintas browser; panggilan HRM sudah menyertakan
-  `ngrok-skip-browser-warning: 1`.
-- Cek cepat: `curl https://<alamat-ngrok-hrm>/api/v1/health` harus menjawab `{"status": "ok", ...}`.
-- Kode karyawan di HRM asli (misalnya `EMP-0042` Rina) berbeda dengan seed folder ini.
-
-## Akun seed folder ini
-
-Password semua akun seed: `telconusa123`. Satu akun untuk setiap role.
-
-| Kode | Email | Role |
-| :--- | :--- | :--- |
-| EMP-0001 | direktur@telconusa.id | DIRECTOR |
-| EMP-0010 | crm.manager@telconusa.id | CRM_MANAGER |
-| EMP-0011 | cs.agent@telconusa.id | CS_AGENT |
-| EMP-0012 | sales.manager@telconusa.id | SALES_MANAGER |
-| EMP-0017 | budi@telconusa.id | MARKETING (kode referral REF-EMP0017) |
-| EMP-0018 | sales@telconusa.id | SALES_EXEC |
-| EMP-0020 | scm.manager@telconusa.id | SCM_MANAGER |
-| EMP-0021 | procurement@telconusa.id | PROCUREMENT_STAFF |
-| EMP-0022 | gudang@telconusa.id | WAREHOUSE_STAFF |
-| EMP-0030 | finance.manager@telconusa.id | FINANCE_MANAGER |
-| EMP-0031 | accountant@telconusa.id | ACCOUNTANT |
-| EMP-0032 | ar@telconusa.id | AR_STAFF |
-| EMP-0033 | ap@telconusa.id | AP_STAFF |
-| EMP-0040 | hr.manager@telconusa.id | HR_MANAGER |
-| EMP-0041 | hr.staff@telconusa.id | HR_STAFF |
-| EMP-0045 | payroll@telconusa.id | PAYROLL_STAFF |
-| EMP-0042, 0043, 0044 | rina@, doni@, fajar@telconusa.id | TECHNICIAN (BDG, BDG, SBY) |
-
-## Menjalankan dan menguji folder ini
-
-```bash
-docker compose up -d --build mysql hrm-api
-pytest -q services/hrm-api/tests      # dari root repo, PYTHONPATH=services:services/hrm-api
+```powershell
+.venv\Scripts\python cli.py ekspor-openapi openapi.json
 ```
 
-`is_busy` dan `open_tickets` dihitung dari event tiket CRM. Karyawan dengan cuti disetujui hari ini tidak muncul di
-daftar tersedia dan berstatus `ON_LEAVE`. `POST /api/v1/payroll-runs/{period}/approve-hr` hanya sekali per periode dan
-menerbitkan `payroll.approved` lewat outbox.
+## Tes
+
+```powershell
+.venv\Scripts\pip install -r requirements-dev.txt
+.venv\Scripts\python scripts\uji_lokal.py
+```
+
+Tes memakai PostgreSQL sementara yang diisi `supabase/01-06`, jadi Supabase asli tidak tersentuh.
+Hasil saat ini: 90 tes lolos.

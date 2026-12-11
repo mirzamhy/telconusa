@@ -12,6 +12,7 @@ from app.core.auth import Actor
 from app.core.codes import new_purchase_order_no
 from app.core.errors import ScmError
 from app.core.models import Item, Vendor
+from app.core.outbox import publish
 from app.procurement import finance_client, purchase_requests
 from app.procurement.models import (
     GoodsReceipt,
@@ -27,7 +28,6 @@ ENTITY = "PurchaseOrder"
 # Gudang penerima barang tetap dipilih saat penerimaan.
 CENTRAL_WAREHOUSE = "WH-BKS"
 
-MANAGER_LIMIT = 10_000_000
 FINANCE_LIMIT = 100_000_000
 # PO di atas nilai ini lahir `DRAFT` dan butuh penawaran sebelum diajukan (spec F9).
 QUOTE_THRESHOLD = 50_000_000
@@ -35,9 +35,8 @@ MIN_QUOTES = 3
 
 
 def required_roles_for(total: int) -> list[str]:
-    roles = ["SCM_MANAGER"]
-    if total > MANAGER_LIMIT:
-        roles.append("FINANCE_MANAGER")
+    """Persetujuan PO ada di Finance; Direktur ikut menandatangani di atas Rp100 juta."""
+    roles = ["FINANCE_MANAGER"]
     if total > FINANCE_LIMIT:
         roles.append("DIRECTOR")
     return roles
@@ -185,6 +184,32 @@ def create_from_request(
     return _created(order, remaining)
 
 
+def _publish_approved(db: Session, order: PurchaseOrder) -> None:
+    # PurchaseOrder tidak menyimpan cost center; anggaran SCM ditagih pada kode tetap CC-SCM.
+    publish(
+        db,
+        "po.approved",
+        order.po_no,
+        {
+            "po_no": order.po_no,
+            "vendor_code": order.vendor_code,
+            "total_amount": order.total_amount,
+            "cost_center_code": "CC-SCM",
+            "approvals": [
+                {
+                    "role": approval.role,
+                    "employee_id": approval.approver_id,
+                    "approver_id": approval.approver_id,
+                    "decision": approval.decision,
+                    "decided_at": clock.to_wib_iso(approval.at),
+                }
+                for approval in order.approvals
+            ],
+            "approved_at": clock.to_wib_iso(clock.utcnow()),
+        },
+    )
+
+
 def decide(db: Session, po_no: str, decision: str, comment: str | None, actor: Actor) -> dict[str, Any]:
     """Catat satu keputusan (`APPROVED` atau `REJECTED`) menurut aturan F8.3."""
     order = get_by_no(db, po_no, for_update=True)
@@ -222,6 +247,8 @@ def decide(db: Session, po_no: str, decision: str, comment: str | None, actor: A
         {"comment": comment, "status": order.status}, po_no,
     )
     db.flush()
+    if order.status == "APPROVED":
+        _publish_approved(db, order)
     db.expire(order, ["approvals"])
     return to_detail(db, order)
 

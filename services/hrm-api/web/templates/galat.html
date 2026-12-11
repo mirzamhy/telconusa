@@ -1,0 +1,12 @@
+{% extends "dasar.html" if pengguna else "polos.html" %}
+{% block isi %}
+<div class="galat-hal">
+  <span class="kode mono">Galat {{ kode }}</span>
+  <h1>{{ judul }}</h1>
+  <p class="sub">{{ teks }}</p>
+  <div class="aksi">
+    <a class="btn p" href="/">Ke Beranda</a>
+    {% if kode == 404 and pengguna %}<button class="btn s" type="button" data-aksi="cari">{{ ikon('search') }}Cari halaman</button>{% endif %}
+  </div>
+</div>
+{% endblock %}

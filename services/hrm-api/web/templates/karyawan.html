@@ -1,0 +1,45 @@
+{% extends "dasar.html" %}
+{% import "_komponen.html" as k %}
+{% block sub %}Data dan status kerja seluruh karyawan{% endblock %}
+{% block isi %}
+{% set LABEL = {'AKTIF': ('ok', 'Aktif'), 'PROBATION': ('warn', 'Probation'), 'ONBOARDING': ('info', 'Onboarding'),
+                'SUSPENDED': ('bad', 'Diskors'), 'RESIGNED': ('', 'Mengundurkan diri'), 'TERMINATED': ('', 'Diberhentikan')} %}
+<div class="grid k4">
+  {{ k.kpi('Total karyawan', 'users', ringkas.total, '', k.tren('up', '+' ~ ringkas.baru ~ ' bulan ini', 'naik') if ringkas.baru else '',
+      ringkas.aktif ~ ' aktif, ' ~ ringkas.probation ~ ' probation, ' ~ ringkas.onboarding ~ ' onboarding') }}
+  {{ k.kpi('Hadir hari ini', 'clock', hadir.masuk, 'dari ' ~ hadir.total, k.tren('n', hadir.persen ~ '%'),
+      (hadir.terlambat ~ ' terlambat') if hadir.terlambat else 'semua tepat waktu', k.meter(hadir.persen)) }}
+  {% set p0 = ringkas.percobaan[0] if ringkas.percobaan else none %}
+  {{ k.kpi('Masa percobaan', 'badge', ringkas.percobaan|length, '',
+      k.tren('w', 'habis ' ~ tgl(p0.tgl_akhir)) if p0 and p0.tgl_akhir else '',
+      ringkas.percobaan|map(attribute='nama')|map('truncate', 12, True, '')|join(', ') or 'tidak ada') }}
+  {{ k.kpi('Status kerja', 'slider', ringkas.aktif, 'aktif', '',
+      'Probation ' ~ ringkas.probation ~ ' · Onboarding ' ~ ringkas.onboarding ~ (' · Lainnya ' ~ ringkas.lain if ringkas.lain else ''),
+      k.segs([(ringkas.aktif, 'var(--ok)'), (ringkas.probation, 'var(--warn)'), (ringkas.onboarding, 'var(--primary)'), (ringkas.lain, 'var(--line-strong)')])) }}
+</div>
+
+<section class="card">
+  <form class="toolbar" method="get" action="/karyawan" role="search">
+    <h2>Daftar karyawan</h2>
+    <label class="cari">{{ ikon('search') }}<input name="q" value="{{ cari }}" placeholder="Cari nama, ID, jabatan" aria-label="Cari karyawan"></label>
+    <select class="pilihan" name="dep" aria-label="Departemen" onchange="this.form.submit()"><option value="">Semua departemen</option>
+      {% for d in ringkas.departemen %}<option{% if d == dep_pilih %} selected{% endif %}>{{ d }}</option>{% endfor %}</select>
+    <select class="pilihan" name="status" aria-label="Status kerja" onchange="this.form.submit()"><option value="">Semua status</option>
+      {% for s in status_kerja %}<option value="{{ s }}"{% if s == status_pilih %} selected{% endif %}>{{ LABEL[s][1] }}</option>{% endfor %}</select>
+    <a class="btn p sm" href="/karyawan/baru">{{ ikon('plus') }}Tambah karyawan</a>
+  </form>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>Nama</th><th>ID</th><th>Jabatan</th><th>Departemen</th><th>Area</th><th>Mulai kerja</th><th>Status</th><th>Penugasan</th></tr></thead>
+    <tbody>{% for r in daftar %}
+      <tr><td><div class="who">{{ k.av(r.nama, r.karyawan_id, 'sm') }}<div><b><a class="tautan" href="/karyawan/{{ r.karyawan_id }}">{{ r.nama }}</a></b><span>{{ r.email_kantor or '' }}</span></div></div></td>
+        <td class="code">{{ r.karyawan_id }}</td><td>{{ r.jabatan }}</td><td>{{ r.departemen }}</td>
+        <td class="muted">{{ r.area or '–' }}</td><td class="muted">{{ tgl(r.tgl_masuk) }} {{ r.tgl_masuk.year }}</td>
+        <td>{{ k.pil(LABEL[r.status_kerja][0], LABEL[r.status_kerja][1]) }}</td>
+        <td>{% if r.ditugaskan %}<span class="pil warn">ditugaskan</span>{% else %}<span class="muted">–</span>{% endif %}</td></tr>
+    {% else %}
+      <tr><td colspan="8">{{ k.kosong('Tidak ada karyawan yang cocok', 'Coba kata lain atau kosongkan saringan.', 'search', 'netral') }}</td></tr>
+    {% endfor %}</tbody>
+  </table></div>
+  <div class="kaki-tbl"><span>Menampilkan {{ daftar|length }} dari {{ ringkas.total }} karyawan</span><span class="sp"></span><span>Karyawan baru masuk lewat <a class="tautan" href="/rekrutmen">Rekrutmen</a>. Klik nama untuk ubah data, kontrak, atau offboarding.</span></div>
+</section>
+{% endblock %}

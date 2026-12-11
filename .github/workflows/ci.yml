@@ -56,12 +56,35 @@ jobs:
     env:
       JWT_SECRET: ci-only-jwt-secret-not-for-production
       HMAC_WEBHOOK_SECRET: ci-only-hmac-secret-not-for-production
+      TEST_DATABASE_URL: postgresql://telconusa:telconusa123@localhost:5432/telconusa_hrm
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: telconusa
+          POSTGRES_PASSWORD: telconusa123
+          POSTGRES_DB: telconusa_hrm
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U telconusa -d telconusa_hrm"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
       - run: pip install -r services/crm-api/requirements.txt pytest pyyaml jsonschema
+      - run: pip install -r services/hrm-api/requirements.txt
+      - name: HRM database
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client
+          for file in services/hrm-api/db/0[1-8]_*.sql; do
+            PGPASSWORD=telconusa123 psql -h localhost -U telconusa -d telconusa_hrm \
+              -v ON_ERROR_STOP=1 -f "$file" > /dev/null
+          done
       - name: Repository and shared tests
         env:
           PYTHONPATH: services
@@ -74,7 +97,10 @@ jobs:
             service="$(basename "$(dirname "$tests_dir")")"
             [ "$service" = "shared" ] && continue
             echo "::group::$service"
-            (cd "services/$service" && PYTHONPATH="$GITHUB_WORKSPACE/services:$GITHUB_WORKSPACE/services/$service" pytest -q tests) || status=1
+            extra_env=""
+            [ "$service" = "hrm-api" ] && extra_env="REQUIRE_HRM_DB=1"
+            (cd "services/$service" && env $extra_env \
+              PYTHONPATH="$GITHUB_WORKSPACE/services:$GITHUB_WORKSPACE/services/$service" pytest -q tests) || status=1
             echo "::endgroup::"
           done
           exit "$status"
@@ -88,5 +114,6 @@ jobs:
           cp .env.example .env
           sed -i 's/^JWT_SECRET=.*/JWT_SECRET=ci-only-jwt-secret-not-for-production/' .env
           sed -i 's/^HMAC_WEBHOOK_SECRET=.*/HMAC_WEBHOOK_SECRET=ci-only-hmac-secret-not-for-production/' .env
+          sed -i 's/^HRM_DEMO_PASSWORD=.*/HRM_DEMO_PASSWORD=ci-only-demo-password/' .env
       - run: docker compose config -q
       - run: docker compose --profile mock config -q

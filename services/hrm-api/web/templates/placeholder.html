@@ -1,0 +1,9 @@
+{% extends "dasar.html" %}
+{% block sub %}Halaman ini dibangun di tahap modul berikutnya.{% endblock %}
+{% block isi %}
+<div class="ph">
+  <b>Isi yang direncanakan</b>
+  <ul>{% for x in rencana %}<li>{{ x }}</li>{% endfor %}</ul>
+  <a class="btn s sm" href="/">Kembali ke Beranda</a>
+</div>
+{% endblock %}

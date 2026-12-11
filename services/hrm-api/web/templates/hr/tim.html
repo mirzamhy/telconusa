@@ -1,0 +1,31 @@
+{% extends "dasar.html" %}
+{% import "_komponen.html" as k %}
+{% set BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'] %}
+{% block sub %}Rekap kehadiran bulanan anggota tim langsung Anda{% endblock %}
+{% block isi %}
+<div class="grid k4">
+  {{ k.kpi('Anggota tim', 'team', tim|length, 'orang', '', 'bawahan langsung yang aktif') }}
+  {{ k.kpi('Hari hadir', 'ok', tim|sum(attribute='hadir') + tim|sum(attribute='terlambat'), 'hari', '', (tim|sum(attribute='terlambat')) ~ ' di antaranya terlambat') }}
+  {{ k.kpi('Menit terlambat', 'clock', tim|sum(attribute='menit'), 'menit', '', 'total ' ~ BULAN[awal.month - 1]|lower) }}
+  {{ k.kpi('Jadwal tanpa absen', 'alert', tim|sum(attribute='kosong'), 'hari', k.tren('down', 'perlu dicek', 'turun') if tim|sum(attribute='kosong') else k.tren('up', 'Aman'), 'shift yang lewat tanpa absen atau alpa', '', 'bad' if tim|sum(attribute='kosong') else '') }}
+</div>
+
+<section class="card">
+  <div class="toolbar"><h2>{{ BULAN[awal.month - 1] }} {{ awal.year }}</h2>
+    <div class="legend"><span style="--c:var(--ok)">Hadir</span><span style="--c:var(--warn)">Terlambat</span><span style="--c:var(--leave)">Cuti, izin, sakit</span><span style="--c:var(--bad)">Tanpa absen / alpa</span></div>
+    <a class="ghost" href="/tim?bulan={{ sebelum.year }}-{{ sebelum.month }}">{{ ikon('kiri') }}{{ BULAN[sebelum.month - 1] }}</a>
+    {% if sesudah <= hari %}<a class="ghost" href="/tim?bulan={{ sesudah.year }}-{{ sesudah.month }}">{{ BULAN[sesudah.month - 1] }}{{ ikon('chev') }}</a>{% endif %}</div>
+  {% if tim %}
+  <div class="tbl-wrap"><table class="tbl mx">
+    <thead><tr><th>Nama</th>{% for h in tim[0].hari %}<th class="mx-h{% if h.tanggal == hari %} kini{% endif %}{% if h.tanggal.weekday() >= 5 %} we{% endif %}">{{ h.tanggal.day }}</th>{% endfor %}
+      <th class="r">Hadir</th><th class="r">Telat</th><th class="r">Cuti</th><th class="r">Kosong</th><th class="r">Lembur</th></tr></thead>
+    <tbody>{% for t in tim %}
+      <tr><td><div class="who">{{ k.av(t.nama, t.karyawan_id, 'sm') }}<div><b>{{ t.nama.split(' ')[:2]|join(' ') }}</b><span>{{ t.jabatan }}</span></div></div></td>
+        {% for h in t.hari %}<td class="mx-c"><span class="mx-s {{ h.kelas }}" title="{{ tgl(h.tanggal) }}{% if h.telat %}, terlambat {{ h.telat }} menit{% endif %}">{{ h.kode }}</span></td>{% endfor %}
+        <td class="r tebal">{{ t.hadir }}</td><td class="r">{{ t.terlambat }}</td><td class="r">{{ t.cuti }}</td>
+        <td class="r{% if t.kosong %} neg tebal{% endif %}">{{ t.kosong }}</td><td class="r">{{ angka(t.lembur) }} j</td></tr>
+    {% endfor %}</tbody></table></div>
+  <div class="faint kecil mt-s">H hadir · T terlambat · C cuti · S sakit · I izin · A alpa · ! ada jadwal tapi tidak ada absen. Kolom kosong berarti libur atau belum terjadi.</div>
+  {% else %}{{ k.kosong('Belum ada anggota tim', 'Anggota tim diatur lewat kolom atasan di data karyawan.', 'team', 'netral') }}{% endif %}
+</section>
+{% endblock %}

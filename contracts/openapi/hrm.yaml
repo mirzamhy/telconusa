@@ -82,7 +82,11 @@ paths:
                   role: TECHNICIAN
                   department: DEP-OPS
                   city_code: BDG
+        '401':
+          $ref: '#/components/responses/Error'
         '409':
+          $ref: '#/components/responses/Error'
+        '429':
           $ref: '#/components/responses/Error'
   /api/v1/auth/me:
     get:
@@ -321,6 +325,8 @@ paths:
                 properties:
                   code:
                     type: string
+                  employee_code:
+                    type: string
                   employee_name:
                     type: string
                   is_active:
@@ -333,6 +339,8 @@ paths:
                 code: REF-EMP0017
                 employee_name: Budi Santoso
                 is_active: true
+        '404':
+          $ref: '#/components/responses/Error'
   /api/v1/referrals:
     post:
       operationId: createReferral
@@ -386,6 +394,8 @@ paths:
         '403':
           $ref: '#/components/responses/Error'
         '409':
+          $ref: '#/components/responses/Error'
+        '422':
           $ref: '#/components/responses/Error'
 components:
   securitySchemes:

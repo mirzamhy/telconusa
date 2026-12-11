@@ -20,6 +20,8 @@ provides:
   - {id: POST /api/v1/budgets/check, status: MOCKED, since: '2026-11-25'}
   - {id: GET /api/v1/reports/trial-balance, status: MOCKED, since: '2026-11-25'}
   - {id: GET /api/v1/dashboard/summary, status: MOCKED, since: '2026-11-25'}
+  - {id: GET /api/v1/purchase-orders/pending, status: MOCKED, since: '2026-12-11'}
+  - {id: 'POST /api/v1/purchase-orders/{po_no}/decision', status: MOCKED, since: '2026-12-11'}
   events:
   - {id: invoice.issued, status: MOCKED, since: '2026-11-25'}
   - {id: invoice.paid, status: MOCKED, since: '2026-11-25'}
@@ -27,9 +29,9 @@ consumes:
   api:
   - {id: 'GET /api/v1/orders/{order_no}', from: crm, status: PLANNED}
   events:
-  - {id: goods.received, from: scm, status: PLANNED}
-  - {id: invoice.requested, from: crm, status: PLANNED}
-  - {id: po.approved, from: scm, status: PLANNED}
+  - {id: goods.received, from: scm, status: MOCKED}
+  - {id: invoice.requested, from: crm, status: MOCKED}
+  - {id: po.approved, from: scm, status: MOCKED}
   - {id: subscription.activated, from: crm, status: PLANNED}
 ---
 
@@ -89,6 +91,8 @@ Temuan review `services/finance-api` per 2026-11-25. **P0** dikerjakan lebih dul
 
 ## Decisions
 
+- 2026-12-11: halaman Koneksi Layanan menyimpan base URL layanan lain di tabel `service_endpoints`; perubahan langsung dipakai untuk HTTP dan event keluar.
+- 2026-12-11: persetujuan PO dilakukan di Finance Suite (`GET /purchase-orders/pending`, `POST /purchase-orders/{no}/decision`); `po.approved` membuat tagihan vendor, `goods.received` menandainya `MATCHED`.
 - 2026-11-25: invoice dibuat di Finance atas `invoice.requested`; dikirim dan dikonfirmasi oleh staf AR; pembayaran dicek ulang sebelum `invoice.paid`.
 
 ## Cara membaca status

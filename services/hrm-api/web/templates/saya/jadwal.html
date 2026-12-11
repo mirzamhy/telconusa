@@ -1,0 +1,34 @@
+{% extends "dasar.html" %}
+{% import "_komponen.html" as k %}
+{% block sub %}Jadwal shift dua minggu, termasuk cuti yang sudah diajukan{% endblock %}
+{% block isi %}
+{% set semua = minggu[0] + minggu[1] %}
+{% set kerja = semua|selectattr('status_jadwal', 'equalto', 'TERJADWAL')|list %}
+<div class="grid k4">
+  {{ k.kpi('Shift terjadwal', 'cal', kerja|length, 'hari', '', 'dua minggu yang ditampilkan') }}
+  {{ k.kpi('Shift pagi', 'clock', jumlah_pagi, 'hari', '', 'mulai sebelum jam 12.00') }}
+  {{ k.kpi('Shift siang dan malam', 'clock', kerja|length - jumlah_pagi, 'hari', '', 'mulai jam 12.00 atau sesudahnya') }}
+  {{ k.kpi('Cuti di rentang ini', 'leave', semua|selectattr('cuti')|list|length, 'hari', '', 'disetujui atau masih diajukan') }}
+</div>
+
+<section class="card">
+  <div class="toolbar"><h2>{{ tgl(senin) }} – {{ tgl(minggu[1][-1].tanggal) }} {{ minggu[1][-1].tanggal.year }}</h2>
+    <a class="ghost" href="/jadwal-saya?geser={{ geser - 2 }}">{{ ikon('kiri') }}Sebelumnya</a>
+    {% if geser %}<a class="ghost" href="/jadwal-saya">Minggu ini</a>{% endif %}
+    <a class="ghost" href="/jadwal-saya?geser={{ geser + 2 }}">Berikutnya{{ ikon('chev') }}</a></div>
+  {% for pekan in minggu %}
+  <div class="kal{% if not loop.first %} mt{% endif %}">
+    {% for d in pekan %}
+      <div class="kal-h{% if d.tanggal == hari %} kini{% endif %}{% if d.tanggal.weekday() >= 5 %} libur{% endif %}">
+        <div class="kal-t"><span>{{ hari_singkat(d.tanggal) }}</span><b>{{ d.tanggal.day }}</b>{% if d.tanggal == hari %}<em>Hari ini</em>{% endif %}</div>
+        {% if d.cuti %}<div class="shift {{ 'cuti' if d.status_cuti == 'DISETUJUI' else 'ajuan' }}">{{ d.cuti }}<span>{{ 'disetujui' if d.status_cuti == 'DISETUJUI' else 'menunggu' }}</span></div>
+        {% elif d.status_jadwal == 'TERJADWAL' %}<div class="shift {{ 'siang' if d.jam_mulai.hour >= 12 else 'pagi' }}">{{ d.nama_shift }}<span>{{ jam(d.jam_mulai) }}–{{ jam(d.jam_selesai) }}</span>{% if d.lokasi_tugas %}<span>{{ d.lokasi_tugas }}</span>{% endif %}</div>
+        {% elif d.status_jadwal %}<div class="shift">{{ d.status_jadwal|capitalize }}</div>
+        {% else %}<span class="faint kecil">{{ 'Libur' if d.tanggal.weekday() >= 5 else 'Belum dijadwalkan' }}</span>{% endif %}
+      </div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+  <div class="faint kecil mt-s">Jadwal dibuat Staf HR. Kalau ada yang salah, hubungi atasan atau Staf HR.</div>
+</section>
+{% endblock %}

@@ -1,0 +1,85 @@
+{% extends "dasar.html" %}
+{% import "_komponen.html" as k %}
+{% set KOLOM = [('BARU', 'Baru'), ('SELEKSI', 'Seleksi'), ('DITAWARI', 'Ditawari'), ('DITERIMA', 'Diterima'), ('SELESAI', 'Ditolak atau mundur')] %}
+{% set TAHAP_L = {'BERKAS': 'Berkas', 'TES': 'Tes', 'WAWANCARA': 'Wawancara', 'PENAWARAN': 'Penawaran'} %}
+{% block sub %}Pelamar per tahap seleksi, penerimaan karyawan baru, dan onboarding{% endblock %}
+{% block isi %}
+{% set proses = pelamar|selectattr('status_lamaran', 'in', ['BARU', 'SELEKSI', 'DITAWARI'])|list %}
+{% set jalan = onboarding|selectattr('status_proses', 'equalto', 'BERJALAN')|list %}
+<div class="grid k4">
+  {{ k.kpi('Pelamar dalam proses', 'users', proses|length, '', '', 'baru, seleksi, dan ditawari') }}
+  {{ k.kpi('Ditawari', 'send', pelamar|selectattr('status_lamaran', 'equalto', 'DITAWARI')|list|length, '', '', 'siap diterima jadi karyawan') }}
+  {{ k.kpi('Diterima', 'ok', pelamar|selectattr('status_lamaran', 'equalto', 'DITERIMA')|list|length, '', '', 'menjadi karyawan dan employee.hired terkirim') }}
+  {{ k.kpi('Onboarding berjalan', 'team', jalan|length, '', '', 'selesaikan agar masuk masa percobaan') }}
+</div>
+
+<section class="card">
+  <div class="toolbar"><h2>Pelamar</h2><span class="faint kecil">Berkas → tes → wawancara → penawaran. Terima mengecek anggaran pusat biaya ke Finance.</span></div>
+  <div class="papan">
+    {% for kode, label in KOLOM %}{% set isi = pelamar|selectattr('status_lamaran', 'in', ['DITOLAK', 'MUNDUR'] if kode == 'SELESAI' else [kode])|list %}
+    <div class="kolom"><div class="kolom-h"><b>{{ label }}</b><span class="n">{{ isi|length }}</span></div>
+      {% for p in isi %}
+      <article class="kartu-p">
+        <b>{{ p.nama_lengkap }}</b><span>{{ p.jabatan }} · {{ p.departemen }}</span>
+        <span class="faint kecil">melamar {{ tgl(p.tgl_melamar) }}{% if p.tahap_terakhir %} · {{ TAHAP_L[p.tahap_terakhir.split(':')[0]] }} {{ status(p.tahap_terakhir.split(':')[1])[1]|lower if p.tahap_terakhir.split(':')[1] != 'TIDAK_LULUS' else 'tidak lulus' }}{% endif %}</span>
+        {% if p.status_lamaran == 'DITERIMA' and p.karyawan_id %}<a class="link" href="/karyawan/{{ p.karyawan_id }}">{{ p.karyawan_id }}{{ ikon('chev') }}</a>{% endif %}
+        {% if p.status_lamaran == 'MUNDUR' %}{{ k.pil('', 'Mundur') }}{% elif p.status_lamaran == 'DITOLAK' %}{{ k.pil('bad', 'Tidak lulus') }}{% endif %}
+        {% if p.status_lamaran in ('BARU', 'SELEKSI', 'DITAWARI') %}
+        <details class="aksi-p"><summary class="btn s sm">{{ 'Terima atau seleksi' if p.status_lamaran == 'DITAWARI' else 'Catat seleksi' }}</summary>
+          {% if p.status_lamaran == 'DITAWARI' %}
+          <form class="form-kolom" method="post" action="/rekrutmen/{{ p.pelamar_id }}/terima" data-sibuk>
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <div class="field"><label>Tanggal masuk</label><input type="date" name="tgl_masuk" value="{{ hari }}" required></div>
+            <div class="field"><label>Gaji pokok</label><input type="number" name="gaji" min="1" step="50000" required></div>
+            <div class="field"><label>Area</label><select name="area_id">{% for a in area %}<option value="{{ a.area_id }}">{{ a.nama_area }}</option>{% endfor %}</select></div>
+            <div class="field"><label>Atasan</label><select name="atasan_id"><option value="">–</option>{% for o in atasan %}<option value="{{ o.karyawan_id }}">{{ o.nama }} · {{ o.jabatan }}</option>{% endfor %}</select></div>
+            <div class="field"><label>Status PTKP</label><select name="ptkp">{% for x in ['TK/0','TK/1','TK/2','TK/3','K/0','K/1','K/2','K/3'] %}<option>{{ x }}</option>{% endfor %}</select></div>
+            <button class="btn p sm">{{ ikon('ok') }}Terima jadi karyawan</button>
+          </form>
+          {% endif %}
+          <form class="form-kolom" method="post" action="/rekrutmen/{{ p.pelamar_id }}/seleksi" data-sibuk>
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <div class="dua"><div class="field"><label>Tahap</label><select name="tahap">{% for t in tahap %}<option value="{{ t }}">{{ TAHAP_L[t] }}</option>{% endfor %}</select></div>
+              <div class="field"><label>Hasil</label><select name="hasil"><option value="LULUS">Lulus</option><option value="TIDAK_LULUS">Tidak lulus</option><option value="MENUNGGU">Menunggu</option></select></div></div>
+            <div class="field"><label>Catatan</label><input name="catatan" maxlength="200"></div>
+            <button class="btn s sm">Simpan hasil</button>
+          </form>
+          <form method="post" action="/rekrutmen/{{ p.pelamar_id }}/mundur" data-sibuk><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn g sm">Pelamar mundur</button></form>
+          {% if seleksi.get(p.pelamar_id) %}<div class="list mt-s">{% for s in seleksi[p.pelamar_id] %}
+            <div class="row"><div class="t"><b>{{ TAHAP_L[s.tahap_seleksi] }}</b><span>{{ tgl(s.tgl_seleksi) }}{% if s.catatan %} · {{ s.catatan }}{% endif %}</span></div>{{ k.pil('ok' if s.hasil_seleksi == 'LULUS' else ('bad' if s.hasil_seleksi == 'TIDAK_LULUS' else 'warn'), status(s.hasil_seleksi)[1] if s.hasil_seleksi != 'TIDAK_LULUS' else 'Tidak lulus') }}</div>
+          {% endfor %}</div>{% endif %}
+        </details>
+        {% endif %}
+      </article>
+      {% else %}<div class="faint kecil kolom-kosong">Kosong</div>{% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<div class="grid g-12 rata-atas">
+  <section class="card"><div class="card-h"><h2>Tambah pelamar</h2></div>
+    <form class="form-kolom" method="post" action="/rekrutmen/pelamar" data-sibuk>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="field"><label for="r-j">Posisi</label><select id="r-j" name="jabatan_id" required>{% for j in jabatan %}<option value="{{ j.jabatan_id }}">{{ j.nama_jabatan }} · {{ j.nama_departemen }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="r-n">Nama lengkap</label><input id="r-n" name="nama" required></div>
+      <div class="dua"><div class="field"><label for="r-e">Email</label><input id="r-e" type="email" name="email" required></div>
+        <div class="field"><label for="r-t">Telepon</label><input id="r-t" name="telepon"></div></div>
+      <button class="btn p">{{ ikon('plus') }}Tambah pelamar</button>
+    </form>
+  </section>
+  <section class="card"><div class="card-h"><h2>Onboarding</h2></div>
+    {% if onboarding %}<div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Karyawan</th><th>Mulai</th><th>Kelengkapan</th><th>Status</th><th></th></tr></thead>
+      <tbody>{% for o in onboarding %}
+        <tr><td><div class="who">{{ k.av(o.nama, o.karyawan_id, 'sm') }}<div><b><a href="/karyawan/{{ o.karyawan_id }}">{{ o.nama }}</a></b><span>{{ o.jabatan }}</span></div></div></td>
+          <td>{{ tgl(o.tgl_mulai) }} {{ o.tgl_mulai.year }}</td>
+          <td><div class="pil-baris">{% for ada, label in [(o.punya_akun, 'Akun'), (o.punya_rekening, 'Rekening'), (o.punya_jadwal, 'Jadwal'), (o.punya_saldo, 'Saldo cuti')] %}{{ k.pil('ok' if ada else '', label) }}{% endfor %}</div></td>
+          <td>{{ k.pil('info', 'Berjalan') if o.status_proses == 'BERJALAN' else k.pil('ok', 'Selesai') }}</td>
+          <td class="r">{% if o.status_proses == 'BERJALAN' %}<form method="post" action="/rekrutmen/onboarding/{{ o.karyawan_id }}/selesai" data-sibuk><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn s sm">Selesai</button></form>{% endif %}</td></tr>
+      {% endfor %}</tbody></table></div>
+    {% else %}{{ k.kosong('Belum ada onboarding', 'Karyawan baru yang diterima muncul di sini.', 'team', 'netral') }}{% endif %}
+    <div class="faint kecil mt-s">Akun dibuat di Akun & peran, rekening di data karyawan, jadwal di Absensi & shift, saldo di Pengajuan cuti & lembur.</div>
+  </section>
+</div>
+{% endblock %}

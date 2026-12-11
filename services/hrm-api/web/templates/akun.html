@@ -1,0 +1,56 @@
+{% extends "dasar.html" %}
+{% import "_komponen.html" as k %}
+{% block sub %}Siapa bisa masuk dan menu apa yang ia lihat. Satu orang boleh punya lebih dari satu peran.{% endblock %}
+{% block isi %}
+
+{% set belum = daftar | selectattr('pengguna_id', 'none') | list %}
+<section class="card" aria-labelledby="h-buat">
+  <div class="card-h"><h2 id="h-buat">Buat akun</h2></div>
+  {% if galat %}<div class="note galat mt-s" role="alert">{{ ikon('info') }}<span>{{ galat }}</span></div>{% endif %}
+  {% if belum %}
+  <form class="form-akun" method="post" action="/akun" data-sibuk>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <div class="field"><label for="kid">Karyawan</label>
+      <select id="kid" name="karyawan_id" required>{% for r in belum %}<option value="{{ r.karyawan_id }}"{% if isian and isian.karyawan_id == r.karyawan_id %} selected{% endif %}>{{ r.nama }} · {{ r.jabatan }}</option>{% endfor %}</select></div>
+    <div class="field"><label for="un">Username</label>
+      <input id="un" name="username" required pattern="[a-z0-9._\-]{3,30}" value="{{ isian.username if isian else '' }}" autocomplete="off" spellcheck="false"></div>
+    <div class="field"><label for="pwa">Password awal</label>
+      <input id="pwa" name="password" type="password" minlength="8" required autocomplete="new-password"></div>
+    <fieldset><legend>Peran</legend><div class="cek-grup">{% for x in pilihan %}
+      <label class="pilih"><input type="checkbox" name="peran" value="{{ x }}"{% if (isian and x in isian.peran) or (not isian and x == 'KARYAWAN') %} checked{% endif %}>{{ label[x] }}</label>
+    {% endfor %}</div></fieldset>
+    <div><button class="btn p">{{ ikon('plus') }}Buat akun</button></div>
+  </form>
+  {% else %}{{ k.kosong('Semua karyawan aktif sudah punya akun', 'Karyawan baru akan muncul di sini setelah datanya dibuat.') }}{% endif %}
+</section>
+
+<section class="card"><div class="card-h"><h2>Akun yang ada</h2></div>
+  <div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>Karyawan</th><th>Username</th><th>Peran</th><th>Login terakhir</th><th><span class="sr">Ubah</span></th></tr></thead>
+    <tbody>{% for r in daftar if r.pengguna_id %}
+      <tr{% if not r.is_aktif %} class="redup"{% endif %}>
+        <td><div class="who">{{ k.av(r.nama, r.karyawan_id, 'sm') }}<div><b>{{ r.nama }}</b><span class="code">{{ r.karyawan_id }}</span></div></div></td>
+        <td class="mono">{{ r.username }}</td>
+        <td><div class="pil-baris">{% for x in r.peran %}{{ k.pil('' if x == 'KARYAWAN' else 'info', label[x]) }}{% endfor %}{% if not r.is_aktif %}{{ k.pil('bad', 'Nonaktif') }}{% endif %}</div></td>
+        <td class="muted">{{ (tgl(r.login_terakhir) ~ ' ' ~ jam(r.login_terakhir)) if r.login_terakhir else 'Belum pernah' }}</td>
+        <td class="r"><details class="ubah"><summary class="btn g sm">Ubah</summary><div class="ubah-isi">
+          <form method="post" action="/akun/{{ r.pengguna_id }}/peran" data-sibuk>
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <div class="cek-grup">{% for x in pilihan %}<label class="pilih"><input type="checkbox" name="peran" value="{{ x }}"{% if x in r.peran %} checked{% endif %}>{{ label[x] }}</label>{% endfor %}</div>
+            <button class="btn s sm">Simpan peran</button>
+          </form>
+          <form class="baris-form" method="post" action="/akun/{{ r.pengguna_id }}/password" data-sibuk>
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input class="input polos" name="password" type="password" minlength="8" required placeholder="Password baru" aria-label="Password baru untuk {{ r.username }}" autocomplete="new-password">
+            <button class="btn s sm">Atur ulang</button>
+          </form>
+          <form method="post" action="/akun/{{ r.pengguna_id }}/status" data-sibuk>
+            <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="aktif" value="{{ '0' if r.is_aktif else '1' }}">
+            <button class="btn {{ 'g' if r.is_aktif else 's' }} sm">{{ 'Nonaktifkan akun' if r.is_aktif else 'Aktifkan lagi' }}</button>
+          </form>
+        </div></details></td>
+      </tr>
+    {% endfor %}</tbody>
+  </table></div>
+</section>
+{% endblock %}

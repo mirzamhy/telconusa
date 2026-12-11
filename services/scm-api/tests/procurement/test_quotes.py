@@ -66,7 +66,7 @@ def test_unknown_vendor(new_po, quote):
 
 
 def test_draft_po_cannot_be_approved(new_po, decide):
-    assert _error(decide(new_po()["po_no"], "SCM_MANAGER")) == (409, "INVALID_TRANSITION")
+    assert _error(decide(new_po()["po_no"], "FINANCE_MANAGER")) == (409, "INVALID_TRANSITION")
 
 
 def test_quotes_and_submit_only_on_draft(client, staff, new_po, quote):

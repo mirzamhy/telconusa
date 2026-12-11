@@ -45,22 +45,22 @@ provides:
   - {id: technician.rated, status: MOCKED, since: '2026-11-25'}
 consumes:
   api:
-  - {id: 'GET /api/v1/customers/{customer_code}/invoices', from: finance, status: PLANNED}
-  - {id: GET /api/v1/employees/available, from: hrm, status: PLANNED}
-  - {id: 'GET /api/v1/employees/{employee_code}', from: hrm, status: PLANNED}
-  - {id: 'GET /api/v1/package-kits/{sku}', from: scm, status: PLANNED}
-  - {id: 'GET /api/v1/referrals/{code}', from: hrm, status: PLANNED}
-  - {id: 'GET /api/v1/stock/{sku}', from: scm, status: PLANNED}
+  - {id: 'GET /api/v1/customers/{customer_code}/invoices', from: finance, status: MOCKED}
+  - {id: GET /api/v1/employees/available, from: hrm, status: MOCKED}
+  - {id: 'GET /api/v1/employees/{employee_code}', from: hrm, status: MOCKED}
+  - {id: 'GET /api/v1/package-kits/{sku}', from: scm, status: MOCKED}
+  - {id: 'GET /api/v1/referrals/{code}', from: hrm, status: MOCKED}
+  - {id: 'GET /api/v1/stock/{sku}', from: scm, status: MOCKED}
   events:
-  - {id: invoice.issued, from: finance, status: PLANNED}
-  - {id: invoice.paid, from: finance, status: PLANNED}
+  - {id: invoice.issued, from: finance, status: MOCKED}
+  - {id: invoice.paid, from: finance, status: MOCKED}
   - {id: shipment.delivered, from: scm, status: PLANNED}
-  - {id: stock.issued, from: scm, status: PLANNED}
+  - {id: stock.issued, from: scm, status: MOCKED}
   - {id: stock.low, from: scm, status: PLANNED}
-  - {id: stock.returned, from: scm, status: PLANNED}
-  - {id: stockrequest.cancelled, from: scm, status: PLANNED}
-  - {id: stockrequest.pending, from: scm, status: PLANNED}
-  - {id: stockrequest.ready, from: scm, status: PLANNED}
+  - {id: stock.returned, from: scm, status: MOCKED}
+  - {id: stockrequest.cancelled, from: scm, status: MOCKED}
+  - {id: stockrequest.pending, from: scm, status: MOCKED}
+  - {id: stockrequest.ready, from: scm, status: MOCKED}
 ---
 
 # Track CRM
@@ -131,6 +131,7 @@ Temuan review kode `services/crm-api` per 2026-11-25. Baseline sengaja tidak men
 
 ## Decisions
 
+- 2026-12-11: halaman Koneksi Layanan menyimpan base URL layanan lain di tabel `service_endpoints`; perubahan langsung dipakai untuk HTTP dan event keluar.
 - 2026-11-25: tiket menggantikan work order; langganan menjadi satuan data; invoice diminta CRM lewat `invoice.requested`; penugasan oleh manajer CRM.
 
 ## Cara membaca status

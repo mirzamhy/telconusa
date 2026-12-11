@@ -3,7 +3,9 @@ import json
 
 import httpx
 import pytest
+from sqlalchemy import text
 
+from app.core.models import OutboxEvent
 from app.core.ports import override
 from app.procurement import finance_client
 
@@ -118,3 +120,16 @@ def decide(client, auth):
         return client.post(f"/api/v1/purchase-orders/{po_no}/{action}", json={"comment": "ok"}, headers=auth(role, sub))
 
     return _decide
+
+
+@pytest.fixture
+def events_of(seeded_db):
+    """Daftar `(event_type, data)` di outbox, urut dibuat."""
+
+    def _events(event_type: str | None = None) -> list[tuple[str, dict]]:
+        seeded_db.expire_all()
+        # SQLite menyimpan baris berurutan menurut rowid; `created_at` hanya beresolusi detik dan `id` berupa UUID acak.
+        rows = seeded_db.query(OutboxEvent).order_by(text("rowid")).all()
+        return [(r.event_type, json.loads(r.payload_json)) for r in rows if event_type in (None, r.event_type)]
+
+    return _events

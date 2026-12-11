@@ -33,6 +33,27 @@ services:
       timeout: 5s
       retries: 20
 
+  # Database HRM (PostgreSQL). Skema `hrm` dibuat dari services/hrm-api/db/01..08 pada
+  # volume kosong; lihat tracks/hrm/integration-spec.md.
+  postgres:
+    image: postgres:16
+    container_name: telconusa-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-telconusa}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-telconusa123}
+      POSTGRES_DB: ${POSTGRES_DB:-telconusa_hrm}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_hrm_data:/var/lib/postgresql/data
+      - ./services/hrm-api/db:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-telconusa} -d ${POSTGRES_DB:-telconusa_hrm}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   # --- 4 Division FastAPI Backends ---
   crm-api:
     build: { context: ./services, dockerfile: crm-api/Dockerfile }
@@ -54,17 +75,25 @@ services:
     build: { context: ./services, dockerfile: hrm-api/Dockerfile }
     container_name: telconusa-hrm-api
     restart: unless-stopped
-    ports: ["8002:8002"]
+    ports: ["8002:8002", "3002:8002"]
     environment:
-      DATABASE_URL: mysql+pymysql://telconusa:telconusa123@mysql:3306/telconusa_hrm
+      DATABASE_URL: postgresql://${POSTGRES_USER:-telconusa}:${POSTGRES_PASSWORD:-telconusa123}@postgres:5432/${POSTGRES_DB:-telconusa_hrm}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required - run tools/setup-env.sh}
-      HMAC_WEBHOOK_SECRET: ${HMAC_WEBHOOK_SECRET:?HMAC_WEBHOOK_SECRET is required - run tools/setup-env.sh}
-      EVENT_TRANSPORT: ${EVENT_TRANSPORT:-webhook}
-      CRM_API_URL: ${CRM_API_URL_INTERNAL:-http://crm-api:8001}
-      SCM_API_URL: ${SCM_API_URL_INTERNAL:-http://scm-api:8003}
-      FINANCE_API_URL: ${FINANCE_API_URL_INTERNAL:-http://finance-api:8004}
+      TELCONUSA_JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required - run tools/setup-env.sh}
+      TELCONUSA_HMAC_SECRET: ${HMAC_WEBHOOK_SECRET:?HMAC_WEBHOOK_SECRET is required - run tools/setup-env.sh}
+      TELCONUSA_JWT_MENIT: ${TELCONUSA_JWT_MENIT:-60}
+      DEMO_PASSWORD: ${HRM_DEMO_PASSWORD:?HRM_DEMO_PASSWORD is required - run tools/setup-env.sh}
+      OUTBOX_OTOMATIS: "1"
+      WEBHOOK_URL_CRM: ${CRM_API_URL_INTERNAL:-http://crm-api:8001}/internal/events
+      WEBHOOK_URL_SCM: ${SCM_API_URL_INTERNAL:-http://scm-api:8003}/internal/events
+      WEBHOOK_URL_FINANCE: ${FINANCE_API_URL_INTERNAL:-http://finance-api:8004}/internal/events
+      BASE_URL_CRM: ${CRM_API_URL_INTERNAL:-http://crm-api:8001}
+      BASE_URL_SCM: ${SCM_API_URL_INTERNAL:-http://scm-api:8003}
+      BASE_URL_FINANCE: ${FINANCE_API_URL_INTERNAL:-http://finance-api:8004}
+      CORS_ORIGINS: http://localhost:3000,http://localhost:3001,http://localhost:3002,http://localhost:3003,http://localhost:3004,http://127.0.0.1:3000,http://127.0.0.1:3001,http://127.0.0.1:3002,http://127.0.0.1:3003,http://127.0.0.1:3004
+      HARI_DEMO: ${HARI_DEMO:-}
     depends_on:
-      mysql: { condition: service_healthy }
+      postgres: { condition: service_healthy }
 
   scm-api:
     build: { context: ./services, dockerfile: scm-api/Dockerfile }
@@ -122,15 +151,6 @@ services:
       NEXT_PUBLIC_FINANCE_API_URL: http://localhost:8004
       NEXT_PUBLIC_HRM_WEB_URL: http://localhost:3002
     depends_on: [crm-api, hrm-api, scm-api, finance-api]
-
-  hrm-web:
-    build: { context: ./apps/hrm-web, dockerfile: Dockerfile }
-    container_name: telconusa-hrm-web
-    restart: unless-stopped
-    ports: ["3002:3002"]
-    environment:
-      NEXT_PUBLIC_HRM_API_URL: http://localhost:8002
-    depends_on: [hrm-api]
 
   scm-web:
     build: { context: ./apps/scm-web, dockerfile: Dockerfile }
@@ -193,3 +213,4 @@ services:
 
 volumes:
   mysql_data:
+  postgres_hrm_data:

@@ -1,0 +1,110 @@
+{% extends "dasar.html" %}
+{% import "_komponen.html" as k %}
+{% set SANKSI = {'TEGURAN_LISAN': 'Teguran lisan', 'SP1': 'SP1', 'SP2': 'SP2', 'SP3': 'SP3', 'SKORSING': 'Skorsing'} %}
+{% set JENIS_S = {'K3_KETINGGIAN': 'K3 ketinggian', 'FIBER_OPTIK': 'Fiber optik', 'LISTRIK': 'Listrik', 'LAINNYA': 'Lainnya'} %}
+{% block sub %}Penilaian kinerja kuartalan, sertifikat teknisi, dan catatan disiplin{% endblock %}
+{% block isi %}
+{% set aktif_s = sertifikat|selectattr('status_sertifikat', 'equalto', 'AKTIF')|list %}
+{% set habis = aktif_s|selectattr('sisa_hari', 'ne', none)|selectattr('sisa_hari', 'le', 60)|list %}
+{% set sanksi_aktif = disiplin|selectattr('status_sanksi', 'equalto', 'AKTIF')|list %}
+<div class="grid k4">
+  {{ k.kpi('Dinilai Q' ~ kuartal ~ ' ' ~ tahun, 'badge', penilaian|length, 'dari ' ~ semua|length, '', 'skor akhir = 60% KPI + 25% perilaku + 15% kehadiran') }}
+  {{ k.kpi('Rata-rata skor', 'slider', (penilaian|sum(attribute='skor_akhir') / penilaian|length)|round(1) if penilaian else '–', '', '', 'dari penilaian kuartal ini') }}
+  {{ k.kpi('Sertifikat habis ≤ 60 hari', 'badge', habis|length, '', k.tren('w', 'perlu diperpanjang') if habis else k.tren('up', 'Aman'), 'teknisi tanpa K3 aktif tidak bisa ditugaskan CRM') }}
+  {{ k.kpi('Sanksi aktif', 'alert', sanksi_aktif|length, '', '', (sanksi_aktif|selectattr('jenis_sanksi', 'equalto', 'SKORSING')|list|length) ~ ' skorsing') }}
+</div>
+
+<nav class="seg" aria-label="Bagian">{% for kunci, label in [('kinerja', 'Penilaian kinerja'), ('sertifikat', 'Sertifikat'), ('disiplin', 'Disiplin')] %}
+  <a href="/kinerja?tab={{ kunci }}&tahun={{ tahun }}&kuartal={{ kuartal }}" aria-current="{{ 'true' if bagian == kunci else 'false' }}">{{ label }}</a>{% endfor %}</nav>
+
+{% if bagian == 'kinerja' %}
+<div class="grid g-21 rata-atas">
+  <section class="card">
+    <form class="toolbar" method="get" action="/kinerja"><h2>Penilaian Q{{ kuartal }} {{ tahun }}</h2>
+      <input type="hidden" name="tab" value="kinerja">
+      <select class="pilihan" name="kuartal" onchange="this.form.submit()" aria-label="Kuartal">{% for q in range(1, 5) %}<option value="{{ q }}"{% if q == kuartal %} selected{% endif %}>Q{{ q }}</option>{% endfor %}</select>
+      <input class="pilihan" type="number" name="tahun" value="{{ tahun }}" style="width:90px" onchange="this.form.submit()" aria-label="Tahun"></form>
+    {% if penilaian %}<div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Karyawan</th><th class="r">KPI</th><th class="r">Perilaku</th><th class="r">Kehadiran</th><th>Skor akhir</th><th>Sumber KPI</th><th>Penilai</th></tr></thead>
+      <tbody>{% for r in penilaian %}
+        <tr><td><div class="who">{{ k.av(r.nama, r.karyawan_id, 'sm') }}<div><b>{{ r.nama }}</b><span>{{ r.jabatan }}</span></div></div></td>
+          <td class="r">{{ angka(r.nilai_kpi) }}</td><td class="r">{{ angka(r.nilai_perilaku) }}</td><td class="r">{{ angka(r.nilai_kehadiran) }}</td>
+          <td><div class="saldo"><span></span>{{ k.meter(r.skor_akhir, 'var(--ok)' if r.skor_akhir >= 80 else ('var(--warn)' if r.skor_akhir >= 60 else 'var(--bad)')) }}<b>{{ angka(r.skor_akhir) }}</b></div></td>
+          <td>{{ k.pil('info' if r.sumber_kpi != 'INTERNAL' else '', r.sumber_kpi|capitalize if r.sumber_kpi == 'INTERNAL' else r.sumber_kpi) }}{% if r.referensi_kpi_external %}<div class="code">{{ r.referensi_kpi_external }}</div>{% endif %}</td>
+          <td class="muted">{{ r.penilai }}</td></tr>
+      {% endfor %}</tbody></table></div>
+    {% else %}{{ k.kosong('Belum ada penilaian', 'Isi penilaian dari formulir di samping.', 'badge', 'netral') }}{% endif %}
+  </section>
+  <section class="card"><div class="card-h"><h2>Isi penilaian</h2></div>
+    <form class="form-kolom" method="post" action="/kinerja/penilaian" data-sibuk>
+      <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="tahun" value="{{ tahun }}"><input type="hidden" name="kuartal" value="{{ kuartal }}">
+      <div class="field"><label for="p-k">Karyawan</label><select id="p-k" name="karyawan_id" required>{% for o in semua if o.karyawan_id != pengguna.karyawan_id %}<option value="{{ o.karyawan_id }}">{{ o.nama }} · {{ o.jabatan }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="p-s">Sumber KPI</label><select id="p-s" name="sumber"><option value="INTERNAL">Internal (isi manual)</option><option value="CRM">CRM (GET /kpi, untuk sales dan teknisi)</option><option value="SCM">SCM</option></select></div>
+      <div class="dua"><div class="field"><label for="p-kpi">Nilai KPI</label><input id="p-kpi" type="number" name="kpi" min="0" max="100" step="0.01" placeholder="kosongkan jika dari CRM"></div>
+        <div class="field"><label for="p-per">Perilaku</label><input id="p-per" type="number" name="perilaku" min="0" max="100" step="0.01" required></div></div>
+      <div class="dua"><div class="field"><label for="p-had">Kehadiran</label><input id="p-had" type="number" name="kehadiran" min="0" max="100" step="0.01" placeholder="otomatis dari absensi"></div>
+        <div class="field"><label for="p-ref">Referensi KPI</label><input id="p-ref" name="referensi" placeholder="KPI-2026-Q4-0042"></div></div>
+      <div class="faint kecil">Kehadiran dihitung dari absensi kuartal itu kalau dikosongkan: tepat waktu 1, terlambat 0,5, dibagi hari terjadwal.</div>
+      <button class="btn p">Simpan penilaian Q{{ kuartal }}</button>
+    </form>
+  </section>
+</div>
+
+{% elif bagian == 'sertifikat' %}
+<div class="grid g-21 rata-atas">
+  <section class="card"><div class="card-h"><h2>Sertifikat</h2></div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Karyawan</th><th>Sertifikat</th><th>Nomor</th><th>Berlaku sampai</th><th>Status</th><th></th></tr></thead>
+      <tbody>{% for s in sertifikat %}
+        <tr{% if s.status_sertifikat != 'AKTIF' %} class="redup"{% endif %}><td><div class="who">{{ k.av(s.nama, s.karyawan_id, 'sm') }}<div><b>{{ s.nama }}</b><span>{{ s.jabatan }}</span></div></div></td>
+          <td class="tebal">{{ s.nama_sertifikat }}<div class="faint kecil">{{ JENIS_S[s.jenis_sertifikat] }}</div></td><td class="code">{{ s.nomor_sertifikat }}</td>
+          <td>{{ (tgl(s.tgl_kedaluwarsa) ~ ' ' ~ s.tgl_kedaluwarsa.year) if s.tgl_kedaluwarsa else 'Tanpa batas' }}</td>
+          <td>{% if s.status_sertifikat != 'AKTIF' %}{{ k.pil('', 'Dicabut') }}{% elif s.sisa_hari is not none and s.sisa_hari < 0 %}{{ k.pil('bad', 'Kedaluwarsa') }}{% elif s.sisa_hari is not none and s.sisa_hari <= 60 %}{{ k.pil('warn', s.sisa_hari ~ ' hari lagi') }}{% else %}{{ k.pil('ok', 'Berlaku') }}{% endif %}</td>
+          <td class="r">{% if s.status_sertifikat == 'AKTIF' %}<form method="post" action="/kinerja/sertifikat/{{ s.sertifikat_id }}/cabut" data-sibuk><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn g sm">Cabut</button></form>{% endif %}</td></tr>
+      {% endfor %}</tbody></table></div>
+  </section>
+  <section class="card"><div class="card-h"><h2>Tambah sertifikat</h2></div>
+    <form class="form-kolom" method="post" action="/kinerja/sertifikat" data-sibuk>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="field"><label for="c-k">Karyawan</label><select id="c-k" name="karyawan_id" required>{% for o in semua %}<option value="{{ o.karyawan_id }}">{{ o.nama }} · {{ o.jabatan }}</option>{% endfor %}</select></div>
+      <div class="dua"><div class="field"><label for="c-j">Jenis</label><select id="c-j" name="jenis">{% for kode, label in JENIS_S.items() %}<option value="{{ kode }}">{{ label }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="c-n">Nomor</label><input id="c-n" name="nomor" required></div></div>
+      <div class="field"><label for="c-nm">Nama sertifikat</label><input id="c-nm" name="nama" required placeholder="K3 Bekerja di Ketinggian"></div>
+      <div class="dua"><div class="field"><label for="c-t">Terbit</label><input id="c-t" type="date" name="terbit" required></div>
+        <div class="field"><label for="c-x">Kedaluwarsa</label><input id="c-x" type="date" name="kedaluwarsa"></div></div>
+      <button class="btn p">{{ ikon('plus') }}Simpan sertifikat</button>
+    </form>
+  </section>
+</div>
+
+{% else %}
+<div class="grid g-21 rata-atas">
+  <section class="card"><div class="card-h"><h2>Catatan disiplin</h2></div>
+    {% if disiplin %}<div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Karyawan</th><th>Sanksi</th><th>Periode</th><th>Ditetapkan</th><th>Status</th><th></th></tr></thead>
+      <tbody>{% for d in disiplin %}
+        <tr{% if d.status_sanksi != 'AKTIF' %} class="redup"{% endif %}><td><div class="who">{{ k.av(d.nama, d.karyawan_id, 'sm') }}<div><b>{{ d.nama }}</b><span>{{ d.jabatan }}</span></div></div></td>
+          <td class="tebal">{{ SANKSI[d.jenis_sanksi] }}<div class="faint kecil wrap">{{ d.alasan }}</div></td>
+          <td>{{ tgl(d.tgl_mulai) }}{% if d.tgl_akhir %}–{{ tgl(d.tgl_akhir) }}{% endif %} {{ d.tgl_mulai.year }}</td><td class="muted">{{ d.penetap }}</td>
+          <td>{{ k.pil('bad' if d.jenis_sanksi == 'SKORSING' else 'warn', 'Aktif') if d.status_sanksi == 'AKTIF' else k.pil('', d.status_sanksi|capitalize) }}</td>
+          <td class="r">{% if d.status_sanksi == 'AKTIF' %}<div class="acts">
+            <form method="post" action="/kinerja/disiplin/{{ d.disiplin_id }}/selesai" data-sibuk><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn s sm">Selesai</button></form>
+            <form method="post" action="/kinerja/disiplin/{{ d.disiplin_id }}/dicabut" data-sibuk><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn g sm">Cabut</button></form></div>{% endif %}</td></tr>
+      {% endfor %}</tbody></table></div>
+    {% else %}{{ k.kosong('Belum ada catatan disiplin', 'Teguran dan surat peringatan tercatat di sini.') }}{% endif %}
+  </section>
+  <section class="card"><div class="card-h"><h2>Catat sanksi</h2></div>
+    <form class="form-kolom" method="post" action="/kinerja/disiplin" data-sibuk>
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="field"><label for="d-k">Karyawan</label><select id="d-k" name="karyawan_id" required>{% for o in semua if o.karyawan_id != pengguna.karyawan_id %}<option value="{{ o.karyawan_id }}">{{ o.nama }} · {{ o.jabatan }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="d-j">Jenis</label><select id="d-j" name="jenis">{% for kode, label in SANKSI.items() %}<option value="{{ kode }}">{{ label }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="d-a">Alasan</label><input id="d-a" name="alasan" maxlength="300" required></div>
+      <div class="dua"><div class="field"><label for="d-m">Mulai</label><input id="d-m" type="date" name="mulai" value="{{ hari }}" required></div>
+        <div class="field"><label for="d-x">Sampai</label><input id="d-x" type="date" name="akhir"></div></div>
+      <div class="faint kecil">Skorsing wajib punya tanggal akhir. Selama skorsing, karyawan tidak muncul di GET /employees/available untuk CRM.</div>
+      <button class="btn p">Catat sanksi</button>
+    </form>
+  </section>
+</div>
+{% endif %}
+{% endblock %}

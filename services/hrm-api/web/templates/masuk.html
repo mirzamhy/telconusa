@@ -1,0 +1,50 @@
+{% import "_komponen.html" as k %}
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Masuk · HRMS TelkoNusa</title>
+<script>document.documentElement.dataset.theme = localStorage.getItem('hrm-tema') || '';</script>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
+<script src="/static/wave.js" defer></script>
+</head>
+<body>
+<section class="login" aria-label="Masuk">
+  <div class="art">
+    <canvas id="wave" aria-hidden="true"></canvas>
+    <div class="brand"><div class="logo">{{ logo() }}</div><div class="brand-t"><b>TelkoNusa Digital</b><span>Sistem SDM</span></div></div>
+    <div class="art-copy">
+      <h2>Absen, cuti, lembur, dan slip gaji di satu tempat.</h2>
+      <p>Setiap orang hanya melihat menu yang sesuai tugasnya. Data gaji dan data pribadi tidak terbuka untuk semua orang.</p>
+    </div>
+    <div class="art-foot">Kelompok HRM · Integrasi Aplikasi Korporasi 2026</div>
+  </div>
+  <form class="login-f" method="post" action="/masuk" data-sibuk novalidate>
+    <div><h1>Masuk</h1><p class="sub">Pakai username dan password dari Staf HR.</p></div>
+    <input type="hidden" name="csrf" value="{{ csrf }}">
+    <input type="hidden" name="lanjut" value="{{ lanjut }}">
+    <div class="field {{ 'salah' if galat }}">
+      <label for="u">Email atau username</label>
+      <input id="u" name="username" value="{{ username or '' }}" autocomplete="username" spellcheck="false" autofocus required {% if galat %}aria-invalid="true" aria-describedby="galat"{% endif %}>
+    </div>
+    <div class="field {{ 'salah' if galat }}">
+      <label for="pw">Password</label>
+      <input id="pw" name="password" type="password" autocomplete="current-password" required>
+      {% if galat %}<span class="err" id="galat" role="alert">{{ galat }}</span>{% endif %}
+    </div>
+    <button class="btn p lg">Masuk</button>
+    {% if demo %}
+    <div class="divider">akun demo</div>
+    <div class="akun">
+      {% for d in demo %}
+      <button type="button" data-isi-username="{{ d.username }}">{{ k.av(d.nama, d.karyawan_id, 'sm') }}<span class="t"><b>{{ d.nama }}</b><span>{{ d.jabatan }}</span></span>{{ k.pil('' if d.peran_label == 'Karyawan' else 'info', d.peran_label) }}</button>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </form>
+</section>
+</body>
+</html>

@@ -1,0 +1,91 @@
+{% extends "dasar.html" %}
+{% import "_komponen.html" as k %}
+{% block judul %}Selamat {{ salam() }}, {{ pengguna.nama.split(' ')[0] }}{% endblock %}
+{% block sub %}{{ tgl_panjang(hari) }}{% if kini %} · Shift {{ kini.nama_shift|lower }} {{ jam(kini.jam_mulai) }}–{{ jam(kini.jam_selesai) }}{% endif %}{% endblock %}
+{% block isi %}
+<div class="grid k4">
+  {% if absen and absen.jam_masuk %}
+    {{ k.kpi('Absen masuk', 'clock', jam(absen.jam_masuk),
+        chip=k.tren('w', 'Terlambat ' ~ absen.menit_terlambat ~ ' m') if absen.status_absensi == 'TERLAMBAT' else k.tren('up', 'Tepat waktu'),
+        kaki=('Shift ' ~ kini.nama_shift|lower ~ ' ' ~ jam(kini.jam_mulai) ~ '–' ~ jam(kini.jam_selesai)) if kini else 'Tidak ada jadwal hari ini') }}
+  {% else %}
+    {{ k.kpi('Absen masuk', 'clock', '--.--', chip=k.tren('w', 'Belum absen'), kaki='Absen dari halaman Absensi saya') }}
+  {% endif %}
+  {% if saldo %}{% set sisa = saldo.hak_hari - saldo.terpakai_hari %}{% set persen = (sisa / saldo.hak_hari * 100)|round|int if saldo.hak_hari else 0 %}
+    {{ k.kpi('Sisa cuti tahunan', 'leave', angka(sisa), 'dari ' ~ angka(saldo.hak_hari) ~ ' hari', k.tren('n', persen ~ '%'), 'terpakai ' ~ angka(saldo.terpakai_hari) ~ ' hari', k.meter(persen)) }}
+  {% else %}
+    {{ k.kpi('Sisa cuti tahunan', 'leave', '–', kaki='Saldo belum diatur Staf HR') }}
+  {% endif %}
+  {{ k.kpi('Jam kerja minggu ini', 'cal', menit_minggu // 60, 'j ' ~ '%02d'|format(menit_minggu % 60) ~ ' m', k.tren('', hari_minggu ~ ' hari'), 'termasuk hari ini, masih berjalan' if absen and absen.jam_masuk and not absen.jam_pulang else 'dari absen masuk dan pulang') }}
+  {% if slip %}
+    {{ k.kpi('Gaji bersih terakhir', 'money', jt(slip.gaji_bersih), 'jt', k.tren('up', 'Terbit'), slip.kode_periode ~ ', dibayar ' ~ tgl(slip.tgl_transfer or slip.tgl_bayar_rencana)) }}
+  {% else %}
+    {{ k.kpi('Gaji bersih terakhir', 'money', '–', kaki='Slip muncul setelah gaji dibayar') }}
+  {% endif %}
+</div>
+
+<div class="grid g-21">
+  <section class="card">
+    <div class="card-h"><h2>Jam kerja {{ jam_kerja|length }} hari kerja terakhir</h2><span class="sp"></span>
+      <div class="legend"><span style="--c:var(--c2)">Tepat waktu</span><span style="--c:var(--warn)">Terlambat / koreksi</span><span style="--c:var(--primary)">Hari ini</span></div></div>
+    {% if jam_kerja %}
+      {{ grafik_batang(grafik_jam.data, 10, 230, grafik_jam.sorot, (0, 3, 6, 9), 'j', grafik_jam.tip|safe) }}
+      {% if koreksi_tunda %}<div class="note mt-s">{{ ikon('info') }}<span>{{ hari_singkat(koreksi_tunda.tanggal) }} {{ tgl(koreksi_tunda.tanggal) }} tidak ada absen pulang. Koreksi sudah diajukan dan menunggu Staf HR.</span></div>{% endif %}
+    {% else %}{{ k.kosong('Belum ada catatan absen', 'Grafik terisi setelah Anda absen masuk dan pulang.', 'clock', 'netral') }}{% endif %}
+  </section>
+
+  <section class="card" aria-labelledby="h-absen">
+    <div class="card-h"><h2 id="h-absen">Absen hari ini</h2><span class="sp"></span>
+      {% if not absen or not absen.jam_masuk %}{{ k.pil('warn', 'Belum absen masuk') }}{% elif not absen.jam_pulang %}{{ k.pil_status(absen.status_absensi) }}{% else %}{{ k.pil('ok', 'Lengkap') }}{% endif %}</div>
+    <div class="clock"><b>{{ jam(absen.jam_pulang or absen.jam_masuk) if absen and absen.jam_masuk else '--.--' }}</b>
+      <span>{% if absen and absen.jam_pulang %}Pulang{% elif absen and absen.jam_masuk %}Masuk{% else %}Belum ada catatan{% endif %} · {{ hari_singkat(hari) }}, {{ tgl(hari) }}</span></div>
+    {% set masuk = absen and absen.jam_masuk %}{% set pulang = absen and absen.jam_pulang %}
+    <div class="prog" aria-hidden="true"><i class="{{ 'done' if masuk else '' }}"></i><i class="{{ 'done' if pulang else ('now' if masuk else '') }}"></i><i class="{{ 'done' if pulang else '' }}"></i></div>
+    <div class="prog-l">
+      <div><b>{{ jam(absen.jam_masuk) if masuk else '--.--' }}</b>Masuk</div>
+      <div><b>{% if jam_kerja and jam_kerja[-1].tanggal == hari and jam_kerja[-1].menit is not none %}{{ durasi(jam_kerja[-1].menit) }}{% else %}–{% endif %}</b>Bekerja</div>
+      <div><b>{{ jam(absen.jam_pulang) if pulang else (jam(kini.jam_selesai) if kini else '--.--') }}</b>Pulang</div>
+    </div>
+    <a class="btn p penuh" href="/absensi-saya">{{ ikon('clock') }}{% if not masuk %}Absen masuk{% elif not pulang %}Absen pulang{% else %}Riwayat absen{% endif %}</a>
+    <div class="note mt-s">{{ ikon('pin') }}<span>{% if kini and kini.lokasi_tugas %}Tugas hari ini {{ kini.lokasi_tugas }}. {% endif %}Lokasi absen dicek terhadap area kerja. Kalau lupa absen, ajukan koreksi.</span></div>
+  </section>
+</div>
+
+<div class="grid g-111">
+  <section class="card">{{ k.kartu_h('Pengajuan saya', '/cuti-saya') }}
+    {% if pengajuan %}<div class="list">{% for r in pengajuan %}
+      <div class="row"><span class="tile">{{ ikon(r.ikon) }}</span>
+        <div class="t"><b>{{ r.judul }}</b><span>{{ tgl(r.tanggal) }}{% if r.sampai != r.tanggal %}–{{ tgl(r.sampai) }}{% endif %}{% if r.ket %} · {{ r.ket }}{% endif %}</span></div>{{ k.pil_status(r.status) }}</div>
+    {% endfor %}</div>
+    {% else %}{{ k.kosong('Belum ada pengajuan', 'Ajukan cuti atau lembur dari halaman Cuti & lembur.', 'leave', 'netral') }}{% endif %}
+    <a class="btn s sm penuh mt-s" href="/cuti-saya">{{ ikon('plus') }}Ajukan cuti atau lembur</a>
+  </section>
+
+  <section class="card">{{ k.kartu_h('Jadwal minggu ini', '/jadwal-saya', 'Kalender') }}
+    {% if jadwal %}<div class="list">{% for j in jadwal %}
+      <div class="row">
+        <div class="tgl-kotak{% if j.tanggal == hari %} kini{% endif %}"><span>{{ hari_singkat(j.tanggal) }}</span><b>{{ j.tanggal.day }}</b></div>
+        <div class="t"><b>{{ 'Libur' if j.status_jadwal == 'LIBUR' else j.nama_shift }}</b><span>{% if j.status_jadwal == 'LIBUR' %}Tidak ada shift{% else %}{{ jam(j.jam_mulai) }}–{{ jam(j.jam_selesai) }}{% if j.lokasi_tugas %} · {{ j.lokasi_tugas }}{% endif %}{% endif %}</span></div>
+        {% if j.tanggal == hari %}{{ k.pil('info', 'Hari ini') }}{% elif j.status_jadwal != 'LIBUR' %}{{ k.pil('sky' if j.jam_mulai.hour >= 12 else 'info', 'Siang' if j.jam_mulai.hour >= 12 else 'Pagi') }}{% endif %}
+      </div>
+    {% endfor %}</div>
+    {% else %}{{ k.kosong('Belum ada jadwal', 'Jadwal shift minggu ini belum dibuat Staf HR.', 'cal', 'netral') }}{% endif %}
+  </section>
+
+  <section class="card">{{ k.kartu_h('Slip gaji terakhir', '/slip-saya', 'Buka') }}
+    {% if slip %}
+      <div class="faint kecil">{{ slip.kode_periode }} · {{ tgl(slip.periode_mulai) }}–{{ tgl(slip.periode_akhir) }}</div>
+      <div class="uang">{{ rupiah(slip.gaji_bersih) }}</div>
+      <div class="stack" aria-hidden="true"><i style="flex:{{ slip.gaji_bersih }};background:var(--primary)"></i><i style="flex:{{ slip.total_potongan }};background:var(--bad)"></i></div>
+      <div class="kv"><span>Gaji kotor</span><b>{{ rupiah(slip.total_pendapatan) }}</b></div>
+      <div class="kv"><span>BPJS dan iuran</span><b class="neg">{{ rupiah(-slip.potongan_lain) }}</b></div>
+      <div class="kv"><span>PPh 21</span><b class="neg">{{ rupiah(-slip.pph21) }}</b></div>
+      <div class="kv"><span>Dibayar</span><b>{{ tgl(slip.tgl_transfer or slip.tgl_bayar_rencana) }}{% if slip.ref_pembayaran_finance %} · {{ slip.ref_pembayaran_finance }}{% endif %}</b></div>
+    {% else %}{{ k.kosong('Belum ada slip yang terbit', 'Slip muncul di sini setelah Finance mengabarkan gaji sudah dibayar.', 'money', 'netral') }}{% endif %}
+  </section>
+</div>
+
+{% for s in sertifikat %}
+<div class="note warn">{{ ikon('badge') }}<span><b>{{ s.nama_sertifikat }}</b> berakhir {{ tgl(s.tgl_kedaluwarsa) }} {{ s.tgl_kedaluwarsa.year }}, {{ s.sisa_hari }} hari lagi. Teknisi tanpa sertifikat aktif tidak muncul di daftar teknisi tersedia untuk CRM.</span></div>
+{% endfor %}
+{% endblock %}

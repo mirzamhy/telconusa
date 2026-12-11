@@ -1,0 +1,69 @@
+{% extends "dasar.html" %}
+{% import "_komponen.html" as k %}
+{% block sub %}Ajukan cuti, izin, sakit, dan lembur, lalu pantau keputusannya{% endblock %}
+{% block isi %}
+{% set menunggu = pengajuan|selectattr('status', 'in', ['DIAJUKAN', 'DISETUJUI_TAHAP_1'])|list %}
+{% set tahunan = saldo|selectattr('kode', 'equalto', 'TAHUNAN')|first %}
+<div class="grid k4">
+  {% if tahunan %}{% set bisa = tahunan.sisa - tahunan.tertahan %}
+    {{ k.kpi('Sisa cuti tahunan', 'leave', angka(tahunan.sisa), 'dari ' ~ angka(tahunan.hak_hari) ~ ' hari',
+        k.tren('w', angka(tahunan.tertahan) ~ ' tertahan') if tahunan.tertahan else '', 'bisa diajukan ' ~ angka(bisa) ~ ' hari lagi',
+        k.meter((tahunan.sisa / tahunan.hak_hari * 100) if tahunan.hak_hari else 0)) }}
+  {% else %}{{ k.kpi('Sisa cuti tahunan', 'leave', '–', '', '', 'saldo belum diatur Staf HR') }}{% endif %}
+  {{ k.kpi('Menunggu keputusan', 'check', menunggu|length, '', '', 'di atasan atau Manajer HR') }}
+  {{ k.kpi('Disetujui tahun ini', 'ok', pengajuan|selectattr('status', 'equalto', 'DISETUJUI')|selectattr('tanggal', 'ge', hari.replace(month=1, day=1))|list|length, '', '', 'cuti, izin, sakit, dan lembur') }}
+  {{ k.kpi('Penyetuju Anda', 'users', (rantai[0].nama_penyetuju.split(' ')[0]) if rantai else '–', '', '', (rantai[0].jabatan ~ (' (delegasi)' if rantai[0].atas_nama_id else '')) if rantai else 'atasan belum diatur') }}
+</div>
+
+<div class="grid g-12 rata-atas">
+  <div class="grid">
+    <section class="card"><div class="card-h"><h2>Ajukan cuti, izin, atau sakit</h2></div>
+      <form class="form-kolom" method="post" action="/cuti-saya/cuti" data-sibuk>
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="field"><label for="c-jenis">Jenis</label><select id="c-jenis" name="jenis" required>
+          {% for j in jenis %}<option value="{{ j.kode }}">{{ j.nama_jenis }}{% if j.perlu_dokumen %} (perlu dokumen){% endif %}</option>{% endfor %}</select></div>
+        <div class="dua"><div class="field"><label for="c-mulai">Mulai</label><input id="c-mulai" type="date" name="mulai" required></div>
+          <div class="field"><label for="c-akhir">Sampai</label><input id="c-akhir" type="date" name="akhir" required></div></div>
+        <div class="field"><label for="c-alasan">Alasan</label><input id="c-alasan" name="alasan" maxlength="300" placeholder="Singkat saja, dibaca atasan"></div>
+        <div class="faint kecil">Durasi dihitung dari hari kerja (Senin–Jumat). Lebih dari 3 hari juga perlu persetujuan Manajer HR.</div>
+        <button class="btn p">{{ ikon('send') }}Ajukan ke atasan</button>
+      </form>
+    </section>
+
+    <section class="card"><div class="card-h"><h2>Ajukan lembur</h2></div>
+      <form class="form-kolom" method="post" action="/cuti-saya/lembur" data-sibuk>
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="field"><label for="l-tgl">Tanggal</label><input id="l-tgl" type="date" name="tanggal" value="{{ hari }}" required></div>
+        <div class="dua"><div class="field"><label for="l-mulai">Jam mulai</label><input id="l-mulai" type="time" name="jam_mulai" required></div>
+          <div class="field"><label for="l-selesai">Jam selesai</label><input id="l-selesai" type="time" name="jam_selesai" required></div></div>
+        <div class="field"><label for="l-alasan">Pekerjaan</label><input id="l-alasan" name="alasan" maxlength="300" required placeholder="Contoh: menyelesaikan instalasi WO-000121"></div>
+        <label class="pilih"><input type="checkbox" name="darurat" value="1">Darurat P1 (boleh diajukan sesudahnya)</label>
+        <div class="field"><label for="l-tiket">Nomor tiket P1</label><input id="l-tiket" name="tiket" placeholder="TKT-20261124-0001" pattern="[Tt][Kk][Tt]-.*"></div>
+        <div class="faint kecil">Maksimal 4 jam per hari. Lembur biasa diajukan sebelum dikerjakan.</div>
+        <button class="btn p">{{ ikon('send') }}Ajukan lembur</button>
+      </form>
+    </section>
+  </div>
+
+  <div class="grid">
+    <section class="card"><div class="card-h"><h2>Saldo {{ hari.year }}</h2></div>
+      {% for s in saldo %}<div class="saldo baris-saldo"><span>{{ s.nama_jenis }}</span>{{ k.meter((s.sisa / s.hak_hari * 100) if s.hak_hari else 0) }}<b>{{ angka(s.sisa) }} / {{ angka(s.hak_hari) }} hari</b></div>
+      {% else %}{{ k.kosong('Saldo belum diatur', 'Staf HR mengisi saldo cuti di awal tahun.', 'leave', 'netral') }}{% endfor %}
+    </section>
+
+    <section class="card"><div class="card-h"><h2>Pengajuan saya</h2></div>
+      {% if pengajuan %}<div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>Pengajuan</th><th>Tanggal</th><th>Diajukan</th><th>Status</th><th></th></tr></thead>
+        <tbody>{% for r in pengajuan %}
+          <tr><td><b>{{ r.judul }}</b>{% if r.alasan %}<div class="faint kecil">{{ r.alasan }}</div>{% endif %}
+              {% if r.catatan_tolak %}<div class="kecil" style="color:var(--bad)">Alasan ditolak: {{ r.catatan_tolak }}</div>{% endif %}</td>
+            <td>{{ tgl(r.tanggal) }}{% if r.sampai != r.tanggal %}–{{ tgl(r.sampai) }}{% endif %} {{ r.tanggal.year }}</td>
+            <td class="muted">{{ tgl(r.waktu) }}</td><td>{{ k.pil_status(r.status) }}</td>
+            <td class="r">{% if r.status == 'DIAJUKAN' %}<form method="post" action="/cuti-saya/{{ r.jenis }}/{{ r.id }}/batal" data-sibuk>
+              <input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn g sm">Batalkan</button></form>{% endif %}</td></tr>
+        {% endfor %}</tbody></table></div>
+      {% else %}{{ k.kosong('Belum ada pengajuan', 'Pengajuan cuti dan lembur Anda muncul di sini.', 'leave', 'netral') }}{% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

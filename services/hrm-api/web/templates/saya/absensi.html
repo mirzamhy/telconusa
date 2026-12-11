@@ -1,0 +1,70 @@
+{% extends "dasar.html" %}
+{% import "_komponen.html" as k %}
+{% set BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'] %}
+{% block sub %}Absen masuk dan pulang, riwayat bulanan, dan koreksi absen{% endblock %}
+{% block isi %}
+{% set a = hari_ini_absen %}
+<div class="grid k4">
+  {{ k.kpi('Hadir tepat waktu', 'ok', rekap.hadir, 'hari', '', 'bulan ' ~ BULAN[awal.month - 1]|lower) }}
+  {{ k.kpi('Terlambat', 'clock', rekap.terlambat, 'kali', k.tren('w', rekap.menit_terlambat ~ ' menit') if rekap.terlambat else '', 'transport hanya dibayar untuk hari tepat waktu') }}
+  {{ k.kpi('Cuti, izin, sakit', 'leave', rekap.cuti, 'hari', '', 'dari pengajuan yang disetujui') }}
+  {{ k.kpi('Alpa', 'alert', rekap.alpa, 'hari', k.tren('down', 'memotong gaji', 'turun') if rekap.alpa else '', 'upah harian x hari alpa', '', 'bad' if rekap.alpa else '') }}
+</div>
+
+<div class="grid g-21 rata-atas">
+  <section class="card">
+    <div class="toolbar"><h2>Riwayat {{ BULAN[awal.month - 1] }} {{ awal.year }}</h2>
+      <a class="ghost" href="/absensi-saya?bulan={{ sebelum.year }}-{{ sebelum.month }}">{{ ikon('kiri') }}<span>{{ BULAN[sebelum.month - 1] }}</span></a>
+      {% if sesudah <= hari %}<a class="ghost" href="/absensi-saya?bulan={{ sesudah.year }}-{{ sesudah.month }}">{{ BULAN[sesudah.month - 1] }}{{ ikon('chev') }}</a>{% endif %}</div>
+    {% if riwayat %}<div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Tanggal</th><th>Shift</th><th>Masuk</th><th>Pulang</th><th class="r">Durasi</th><th>Status</th></tr></thead>
+      <tbody>{% for r in riwayat %}{% set libur = not r.nama_shift and r.tanggal.weekday() >= 5 and not r.status_absensi %}
+        <tr{% if libur %} class="redup"{% endif %}><td class="tebal">{{ hari_singkat(r.tanggal) }}, {{ tgl(r.tanggal) }}</td>
+          <td>{% if r.nama_shift %}{{ r.nama_shift }}<div class="faint kecil">{{ jam(r.jam_mulai) }}–{{ jam(r.jam_selesai) }}{% if r.lokasi_tugas %} · {{ r.lokasi_tugas }}{% endif %}</div>{% else %}<span class="faint">{{ 'Libur' if r.tanggal.weekday() >= 5 else '–' }}</span>{% endif %}</td>
+          <td>{{ jam(r.jam_masuk) if r.jam_masuk else '–' }}{% if r.menit_terlambat %}<div class="kecil" style="color:var(--warn)">+{{ r.menit_terlambat }} menit</div>{% endif %}</td>
+          <td>{{ jam(r.jam_pulang) if r.jam_pulang else '–' }}</td>
+          <td class="r">{% if r.jam_masuk and r.jam_pulang %}{{ durasi(((r.jam_pulang - r.jam_masuk).total_seconds() // 60)|int) }}{% else %}–{% endif %}</td>
+          <td>{% if r.status_absensi %}{{ k.pil_status(r.status_absensi) }}{% elif r.nama_shift and r.tanggal < hari %}{{ k.pil('bad', 'Tanpa absen') }}{% elif r.tanggal == hari %}{{ k.pil('', 'Belum') }}{% endif %}
+            {% if r.koreksi %}<div class="kecil faint">koreksi {{ status(r.koreksi)[1]|lower }}</div>{% endif %}</td></tr>
+      {% endfor %}</tbody></table></div>
+    {% else %}{{ k.kosong('Belum ada catatan', 'Belum ada hari kerja di bulan ini.', 'clock', 'netral') }}{% endif %}
+  </section>
+
+  <div class="grid">
+    <section class="card"><div class="card-h"><h2>Absen hari ini</h2><span class="sp"></span>
+        {% if a and a.status_absensi %}{{ k.pil_status(a.status_absensi) }}{% else %}{{ k.pil('warn', 'Belum absen') }}{% endif %}</div>
+      <div class="clock"><b>{{ jam(a.jam_pulang or a.jam_masuk) if a and a.jam_masuk else '--.--' }}</b>
+        <span>{% if a and a.jam_pulang %}Pulang{% elif a and a.jam_masuk %}Masuk{% else %}{{ hari_singkat(hari) }}, {{ tgl(hari) }}{% endif %}</span></div>
+      {% if jadwal %}<div class="note">{{ ikon('cal') }}<span>{{ jadwal.nama_shift }} {{ jam(jadwal.jam_mulai) }}–{{ jam(jadwal.jam_selesai) }}{% if jadwal.lokasi_tugas %} · {{ jadwal.lokasi_tugas }}{% endif %}. Toleransi terlambat {{ jadwal.toleransi_menit }} menit.</span></div>
+      {% else %}<div class="note">{{ ikon('info') }}<span>Tidak ada jadwal shift hari ini. Absen tetap dicatat tanpa hitungan terlambat.</span></div>{% endif %}
+      <div class="aju-a mt">
+        {% if not a or not a.jam_masuk %}
+          {% if not (a and a.status_absensi in ('CUTI', 'SAKIT', 'IZIN')) %}
+          <form method="post" action="/absensi-saya/masuk" data-sibuk class="penuh"><input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="btn p penuh">{{ ikon('clock') }}Absen masuk</button></form>{% endif %}
+        {% elif not a.jam_pulang %}
+          <form method="post" action="/absensi-saya/pulang" data-sibuk class="penuh"><input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="btn p penuh">{{ ikon('clock') }}Absen pulang</button></form>
+        {% else %}<div class="note penuh">{{ ikon('ok') }}<span>Absen hari ini lengkap.</span></div>{% endif %}
+      </div>
+      <div class="faint kecil mt-s">Dari dashboard web lokasi tidak dicek. Absen lapangan dengan GPS lewat aplikasi HP teknisi.</div>
+    </section>
+
+    <section class="card"><div class="card-h"><h2>Ajukan koreksi</h2></div>
+      <form class="form-kolom" method="post" action="/absensi-saya/koreksi" data-sibuk>
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="dua"><div class="field"><label for="k-tgl">Tanggal</label><input id="k-tgl" type="date" name="tanggal" max="{{ hari }}" required></div>
+          <div class="field"><label for="k-jenis">Jenis</label><select id="k-jenis" name="jenis" required>{% for kode, label in jenis_koreksi.items() %}<option value="{{ kode }}">{{ label }}</option>{% endfor %}</select></div></div>
+        <div class="dua"><div class="field"><label for="k-masuk">Jam masuk benar</label><input id="k-masuk" type="time" name="jam_masuk"></div>
+          <div class="field"><label for="k-pulang">Jam pulang benar</label><input id="k-pulang" type="time" name="jam_pulang"></div></div>
+        <div class="field"><label for="k-alasan">Alasan</label><input id="k-alasan" name="alasan" maxlength="300" required placeholder="Contoh: baterai HP habis setelah pekerjaan di WO-000118"></div>
+        <button class="btn s">{{ ikon('send') }}Kirim ke Staf HR</button>
+      </form>
+      {% if koreksi %}<div class="list mt">{% for r in koreksi %}
+        <div class="row"><span class="tile">{{ ikon('doc') }}</span>
+          <div class="t"><b>{{ jenis_koreksi[r.jenis_koreksi] }} · {{ tgl(r.tanggal) }}</b><span>{{ r.alasan }}{% if r.penyetuju %} · {{ r.penyetuju }}{% endif %}</span></div>{{ k.pil_status(r.status_koreksi) }}</div>
+      {% endfor %}</div>{% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

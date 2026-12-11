@@ -1,0 +1,75 @@
+{% extends "dasar.html" %}
+{% import "_komponen.html" as k %}
+{% block judul %}Payroll{% endblock %}
+{% block sub %}{{ tgl_panjang(hari) }}{% if periode %} · Periode berjalan {{ periode.kode_periode }}{% endif %}{% endblock %}
+
+{% block isi %}
+{% if not periode %}
+<section class="card">{{ k.kosong('Belum ada periode payroll', 'Periode dibuat dari halaman Periode payroll.', 'money', 'netral') }}</section>
+{% else %}
+<section class="card">
+  <div class="card-h"><h2>Tahap periode {{ periode.kode_periode }} · {{ tgl(periode.periode_mulai) }}–{{ tgl(periode.periode_akhir) }} {{ periode.periode_akhir.year }}</h2><span class="sp"></span>
+    <span class="faint kecil">dibayar {{ tgl(periode.tgl_bayar_rencana) }}</span>{{ k.pil_status(periode.status_periode) }}<a class="btn s sm" href="/payroll">Buka periode</a></div>
+  <ol class="steps">{% for t in tahap %}
+    <li class="step {{ t.keadaan }}"><span class="bul">{% if t.keadaan == 'done' %}{{ ikon('ok') }}{% else %}{{ loop.index }}{% endif %}</span>
+      <b>{{ t.judul }}</b><span>{% if loop.index == 2 and periode.penghitung %}{{ periode.penghitung.split(' ')[0] }}{% if periode.tgl_dihitung %} · {{ tgl(periode.tgl_dihitung) }}{% endif %}{% else %}{{ t.ket }}{% endif %}</span></li>
+  {% endfor %}</ol>
+  {% if saya_penghitung and periode.status_periode == 'CALCULATED' %}<div class="note mt">{{ ikon('info') }}<span>Anda yang menghitung periode ini, jadi persetujuan HR harus dari Manajer HR lain. Database menolak persetujuan dari penghitung.</span></div>{% endif %}
+</section>
+
+<div class="grid k4">
+  {{ k.kpi('Karyawan dihitung', 'users', ringkas.orang, '', '', pusat_biaya|map(attribute='nama_departemen')|join(', ') or 'belum ada ringkasan pusat biaya') }}
+  {{ k.kpi('Gaji kotor', 'money', jt(ringkas.bruto), 'jt', k.tren_lalu(ringkas.bruto, lalu.bruto if lalu else 0), (sebelum.kode_periode ~ ' ' ~ jt(lalu.bruto) ~ ' jt') if lalu else 'periode pertama') }}
+  {{ k.kpi('Gaji bersih', 'money', jt(ringkas.bersih), 'jt', k.tren_lalu(ringkas.bersih, lalu.bersih if lalu else 0), (sebelum.kode_periode ~ ' ' ~ jt(lalu.bersih) ~ ' jt') if lalu else 'periode pertama') }}
+  {{ k.kpi('Biaya perusahaan', 'slider', jt(ringkas.biaya), 'jt', k.tren_lalu(ringkas.biaya, lalu.biaya if lalu else 0, False), 'gaji kotor + iuran perusahaan') }}
+</div>
+
+<div class="grid g-2 rata-atas">
+  <div class="grid">
+  <section class="card"><div class="card-h"><h2>Komposisi gaji kotor</h2></div>
+    {% if pendapatan %}{% set warna = ['var(--c1)', 'var(--c2)', 'var(--c3)', 'var(--warn)', 'var(--sky)', 'var(--leave)', 'var(--ok)'] %}
+      {% set bagian = [] %}{% for r in pendapatan %}{% set _ = bagian.append((r.nominal, warna[loop.index0 % warna|length])) %}{% endfor %}
+      <div class="donut-wrap">{{ donut(bagian, ringkas.bruto, 'Gaji kotor', 160, 18, jt(ringkas.bruto) ~ ' jt') }}
+        <div class="dleg">{% for r in pendapatan %}<div style="--c:{{ warna[loop.index0 % warna|length] }}">{{ r.nama_komponen }}<b>{{ rupiah(r.nominal) }}</b></div>{% endfor %}</div></div>
+    {% else %}{{ k.kosong('Belum ada rincian', 'Rincian muncul setelah payroll dihitung.', 'money', 'netral') }}{% endif %}
+  </section>
+
+    <section class="card">{{ k.kartu_h('Riwayat periode', '/payroll') }}
+    <div class="list">{% for r in riwayat %}
+      <div class="row"><span class="tile">{{ ikon('money') }}</span>
+        <div class="t"><b>{{ r.kode_periode }}</b><span>{{ rupiah(r.biaya) }} · bayar {{ tgl(r.tgl_bayar_rencana) }}{% if r.ref_jurnal_finance %} · {{ r.ref_jurnal_finance }}{% endif %}</span></div>{{ k.pil_status(r.status_periode) }}</div>
+    {% endfor %}</div>
+  </section>
+  </div>
+  <section class="card"><div class="card-h"><h2>Potongan dan iuran</h2></div>
+    {% set maks = [1] + (potongan|map(attribute='nominal')|list) %}
+    {% for r in potongan %}
+      {% set nm = r.nama_komponen.split(' (') %}<div class="pot"><span>{{ nm[0] }}<small>{{ nm[1].rstrip(')') if nm|length > 1 else ('perusahaan' if r.jenis_komponen == 'BEBAN_PERUSAHAAN' else 'karyawan') }}</small></span>
+        {{ k.meter(r.nominal / maks|max * 100, 'var(--c2)' if r.jenis_komponen == 'BEBAN_PERUSAHAAN' else 'var(--bad)') }}<b>{{ rupiah(r.nominal) }}</b></div>
+    {% else %}{{ k.kosong('Belum ada potongan', 'Potongan muncul setelah payroll dihitung.', 'money', 'netral') }}{% endfor %}
+    {% if potongan %}{% set pot_kry = potongan|selectattr('jenis_komponen', 'equalto', 'POTONGAN')|map(attribute='nominal')|sum %}
+      <div class="kv"><b>Potongan karyawan</b><b class="neg">{{ rupiah(-pot_kry) }}</b></div>{% endif %}
+  </section>
+</div>
+
+<section class="card">
+    <div class="toolbar"><h2>Masukan dari lembur dan Finance</h2><a class="btn s sm" href="/payroll">{{ ikon('refresh') }}Tarik dari Finance</a></div>
+    <div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Karyawan</th><th>Komponen</th><th>Keterangan</th><th class="r">Nilai</th></tr></thead>
+      <tbody>{% for m in masukan %}
+        <tr><td><div class="who">{{ k.av(m.nama, m.karyawan_id, 'sm') }}<div><b>{{ m.nama }}</b><span class="code">{{ m.karyawan_id }}</span></div></div></td>
+          <td><b>{{ m.nama_komponen }}</b><div class="faint kecil">dari {{ 'Finance' if m.sumber_komponen == 'FINANCE' else 'lembur' }}</div></td>
+          <td class="muted wrap">{{ m.keterangan or '–' }}</td>
+          <td class="r tebal">{{ rupiah(-m.nominal if m.jenis_komponen == 'POTONGAN' else m.nominal) }}</td></tr>
+      {% endfor %}
+      {% if not komisi_ditarik %}
+        <tr><td><div class="who"><span class="tile">{{ ikon('users') }}</span><div><b>Komisi dan cicilan</b><span>GET /commissions, /employee-loans</span></div></div></td>
+          <td><b>Komisi, pinjaman</b><div class="faint kecil">dari Finance</div></td>
+          <td class="muted wrap">{% if komisi_event %}commission.finalized diterima {{ tgl(komisi_event.dibuat_pada) }}, belum ditarik ke periode ini{% else %}Finance belum mengabarkan komisi final{% endif %}</td>
+          <td class="r">{{ k.pil('warn', 'Belum ditarik') }}</td></tr>
+      {% endif %}</tbody>
+    </table></div>
+    <div class="faint kecil mt-s">Lembur disetujui dalam periode ini: {{ angka(lembur_jam) }} jam.</div>
+  </section>
+{% endif %}
+{% endblock %}

@@ -54,10 +54,10 @@ provides:
   - {id: stockrequest.pending, status: LIVE, since: '2026-11-26', test: services/scm-api/tests/stock/test_ticket_created.py}
   - {id: stock.issued, status: LIVE, since: '2026-11-26', test: services/scm-api/tests/stock/test_issue.py}
   - {id: stock.returned, status: LIVE, since: '2026-11-26', test: services/scm-api/tests/stock/test_items_reported.py}
-  - {id: stockrequest.cancelled, status: MOCKED, since: '2026-11-27'}
-  - {id: po.approved, status: MOCKED, since: '2026-11-27'}
-  - {id: goods.received, status: MOCKED, since: '2026-11-27'}
-  - {id: stock.low, status: MOCKED, since: '2026-11-27'}
+  - {id: stockrequest.cancelled, status: LIVE, since: '2026-12-11', test: services/scm-api/tests/stock/test_cancel_expiry.py}
+  - {id: po.approved, status: LIVE, since: '2026-12-11', test: services/scm-api/tests/procurement/test_approval.py}
+  - {id: goods.received, status: LIVE, since: '2026-12-11', test: services/scm-api/tests/procurement/test_goods_receipt.py}
+  - {id: stock.low, status: LIVE, since: '2026-12-11', test: services/scm-api/tests/stock/test_low_stock.py}
   - {id: shipment.delivered, status: MOCKED, since: '2026-11-27'}
 consumes:
   api:
@@ -152,6 +152,8 @@ _Belum ada. Tim lain menambah baris `- dari <track>, <tanggal>: <permintaan>` le
 
 ## Decisions
 
+- 2026-12-11: halaman Koneksi Layanan menyimpan base URL layanan lain di tabel `service_endpoints`; perubahan langsung dipakai untuk HTTP dan event keluar.
+- 2026-12-11: rantai persetujuan PO = `FINANCE_MANAGER` (dan `DIRECTOR` di atas Rp100 juta); jembatan `kit.reconciled` memakai serial yang benar-benar dikeluarkan.
 - 2026-11-25: SCM memiliki daftar barang paket; stok kurang setelah pembayaran menghasilkan `PENDING_STOCK` di SCM, bukan status tiket; teknisi melaporkan terpakai dan kembali lewat CRM; staf SCM yang mengubah status barang.
 
 ## Cara membaca status

@@ -1,0 +1,32 @@
+{# Lembar slip gaji. Dipakai Slip semua karyawan dan Slip gaji (karyawan). Bisa dicetak atau disimpan PDF dari browser. #}
+{% macro lembar(k, baris) %}
+{% set pendapatan = baris|selectattr('jenis_komponen', 'equalto', 'PENDAPATAN')|list %}
+{% set potongan = baris|selectattr('jenis_komponen', 'equalto', 'POTONGAN')|list %}
+{% set beban = baris|selectattr('jenis_komponen', 'equalto', 'BEBAN_PERUSAHAAN')|list %}
+<section class="card lembar">
+  <div class="lembar-h">
+    <div class="logo">{{ logo() }}</div>
+    <div><b>PT TelkoNusa Digital</b><span>Slip gaji {{ k.kode_periode }} · {{ tgl(k.periode_mulai) }}–{{ tgl(k.periode_akhir) }} {{ k.periode_akhir.year }}</span></div>
+    <span class="sp"></span>
+    <div class="r"><span class="code">{{ k.nomor_slip or 'belum terbit' }}</span>
+      {% if k.status_terbit == 'TERBIT' %}{{ pil('ok', 'Terbit') }}{% else %}{{ pil('', 'Belum terbit') }}{% endif %}</div>
+  </div>
+  <div class="grid k4 lembar-id" style="gap:12px">
+    <div class="angka-kotak"><span>Karyawan</span><b>{{ k.nama }}</b><small>{{ k.karyawan_id }} · {{ k.jabatan }}</small></div>
+    <div class="angka-kotak"><span>Departemen</span><b>{{ k.departemen }}</b><small>pusat biaya {{ k.kode_pusat_biaya }}</small></div>
+    <div class="angka-kotak"><span>Kehadiran</span><b>{{ k.hari_hadir }} dari {{ k.hari_kerja }} hari</b><small>PTKP {{ k.status_ptkp_snapshot or k.status_ptkp or 'TK/0' }}</small></div>
+    <div class="angka-kotak"><span>Dibayar ke</span><b>{{ k.nama_bank or '–' }} ····{{ k.rek_akhir or '' }}</b><small>{% if k.tgl_transfer %}{{ tgl(k.tgl_transfer) }} {{ k.tgl_transfer.year }} · {{ k.ref_pembayaran_finance }}{% else %}rencana {{ tgl(k.tgl_bayar_rencana) }}{% endif %}</small></div>
+  </div>
+  <div class="grid g-2" style="gap:24px">
+    <div><h3 class="lembar-j">Pendapatan</h3>
+      {% for r in pendapatan %}<div class="kv"><span>{{ r.nama_komponen }}{% if r.keterangan %}<small>{{ r.keterangan }}</small>{% endif %}</span><b>{{ rupiah(r.nominal) }}</b></div>{% endfor %}
+      <div class="kv total"><span>Gaji kotor</span><b>{{ rupiah(k.total_pendapatan) }}</b></div></div>
+    <div><h3 class="lembar-j">Potongan</h3>
+      {% for r in potongan %}<div class="kv"><span>{{ r.nama_komponen }}{% if r.keterangan %}<small>{{ r.keterangan }}</small>{% endif %}</span><b class="neg">{{ rupiah(-r.nominal) }}</b></div>{% endfor %}
+      <div class="kv total"><span>Total potongan</span><b class="neg">{{ rupiah(-k.total_potongan) }}</b></div></div>
+  </div>
+  <div class="lembar-bersih"><span>Gaji bersih diterima</span><b>{{ rupiah(k.gaji_bersih) }}</b></div>
+  {% if beban %}<div class="faint kecil">Ditanggung perusahaan, tidak memotong gaji: {% for r in beban %}{{ r.nama_komponen }} {{ rupiah(r.nominal) }}{{ ', ' if not loop.last }}{% endfor %}.</div>{% endif %}
+</section>
+{% endmacro %}
+{% macro pil(kelas, teks) %}<span class="pill {{ kelas }}"><i></i>{{ teks }}</span>{% endmacro %}

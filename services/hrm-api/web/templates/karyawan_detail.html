@@ -1,0 +1,106 @@
+{% extends "dasar.html" %}
+{% import "_komponen.html" as ui %}
+{% set LABEL = {'AKTIF': ('ok', 'Aktif'), 'PROBATION': ('warn', 'Probation'), 'ONBOARDING': ('info', 'Onboarding'),
+                'SUSPENDED': ('bad', 'Diskors'), 'RESIGNED': ('', 'Mengundurkan diri'), 'TERMINATED': ('', 'Diberhentikan')} %}
+{% set KELUAR = {'RESIGN': 'Resign', 'PHK': 'PHK', 'KONTRAK_HABIS': 'Kontrak habis'} %}
+{% block sub %}{{ kar.karyawan_id }} · {{ kar.jabatan }} · {{ kar.departemen }}{% endblock %}
+{% block isi %}
+{% set aktif = kar.status_kerja in ('AKTIF', 'PROBATION', 'ONBOARDING') %}
+{% set kontrak_kini = kontrak|first %}
+<div class="toolbar"><a class="btn s sm" href="/karyawan">{{ ikon('kiri') }}Daftar karyawan</a></div>
+<div class="grid k4">
+  {{ ui.kpi('Status kerja', 'users', LABEL[kar.status_kerja][1], '', '', 'masuk ' ~ tgl(kar.tgl_masuk) ~ ' ' ~ kar.tgl_masuk.year ~ ((' · keluar ' ~ tgl(kar.tgl_keluar) ~ ' ' ~ kar.tgl_keluar.year) if kar.tgl_keluar else '')) }}
+  {{ ui.kpi('Kontrak', 'doc', kontrak_kini.jenis_kontrak if kontrak_kini else '–', '', '', (('sampai ' ~ tgl(kontrak_kini.tgl_akhir) ~ ' ' ~ kontrak_kini.tgl_akhir.year) if kontrak_kini.tgl_akhir else 'tanpa batas waktu') if kontrak_kini else 'belum ada kontrak') }}
+  {{ ui.kpi('Gaji pokok', 'money', jt(kar.gaji_pokok), 'jt', '', 'PTKP ' ~ (kar.status_ptkp or 'belum diisi')) }}
+  {{ ui.kpi('Sisa cuti ' ~ hari.year, 'leave', angka(saldo.hak_hari - saldo.terpakai_hari) if saldo else '–', ('dari ' ~ angka(saldo.hak_hari)) if saldo else '', '', 'cuti tahunan') }}
+</div>
+
+<div class="grid g-21 rata-atas">
+  <div class="grid">
+    <section class="card"><div class="card-h"><h2>Data kerja</h2><span class="sp"></span>{{ ui.pil(LABEL[kar.status_kerja][0], LABEL[kar.status_kerja][1]) }}</div>
+      {% if aktif %}
+      <form class="form-grid" method="post" action="/karyawan/{{ kar.karyawan_id }}/ubah" data-sibuk>
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="field"><label for="u-j">Jabatan</label><select id="u-j" name="jabatan_id">{% for j in jabatan %}<option value="{{ j.jabatan_id }}"{% if j.jabatan_id == kar.jabatan_id %} selected{% endif %}>{{ j.nama_jabatan }} · {{ j.nama_departemen }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="u-a">Area</label><select id="u-a" name="area_id"><option value="">–</option>{% for a in area %}<option value="{{ a.area_id }}"{% if a.area_id == kar.area_id %} selected{% endif %}>{{ a.nama_area }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="u-at">Atasan</label><select id="u-at" name="atasan_id"><option value="">–</option>{% for o in atasan if o.karyawan_id != kar.karyawan_id %}<option value="{{ o.karyawan_id }}"{% if o.karyawan_id == kar.atasan_id %} selected{% endif %}>{{ o.nama }} · {{ o.jabatan }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="u-g">Gaji pokok</label><input id="u-g" type="number" name="gaji" value="{{ kar.gaji_pokok }}" min="1" required></div>
+        <div class="field"><label for="u-p">Status PTKP</label><select id="u-p" name="ptkp">{% for x in ['TK/0','TK/1','TK/2','TK/3','K/0','K/1','K/2','K/3'] %}<option{% if x == kar.status_ptkp %} selected{% endif %}>{{ x }}</option>{% endfor %}</select></div>
+        <div class="field"><label for="u-e">Email kantor</label><input id="u-e" type="email" name="email" value="{{ kar.email_kantor or '' }}"></div>
+        <div class="field"><label for="u-b">Bank</label><input id="u-b" name="bank" value="{{ kar.nama_bank or '' }}"></div>
+        <div class="field"><label for="u-r">Nomor rekening</label><input id="u-r" name="rekening" value="{{ kar.nomor_rekening or '' }}" inputmode="numeric"></div>
+        <div class="field"><label>&nbsp;</label><button class="btn p">Simpan perubahan</button></div>
+      </form>
+      <div class="faint kecil mt-s">Rekening hanya dikirim ke Finance lewat GET /employees/{id}/payee. Event employee.* tidak membawa rekening atau gaji.</div>
+      {% else %}
+      <div class="grid k4" style="gap:12px">
+        <div class="angka-kotak"><span>Jabatan</span><b>{{ kar.jabatan }}</b><small>{{ kar.departemen }}</small></div>
+        <div class="angka-kotak"><span>Area</span><b>{{ kar.area or '–' }}</b></div>
+        <div class="angka-kotak"><span>Atasan</span><b>{{ kar.atasan or '–' }}</b></div>
+        <div class="angka-kotak"><span>Keluar</span><b>{{ tgl(kar.tgl_keluar) ~ ' ' ~ kar.tgl_keluar.year if kar.tgl_keluar else '–' }}</b></div>
+      </div>
+      {% endif %}
+    </section>
+
+    <section class="card"><div class="card-h"><h2>Kontrak</h2></div>
+      {% if kontrak %}<div class="tbl-wrap"><table class="tbl">
+        <thead><tr><th>Jenis</th><th>Mulai</th><th>Berakhir</th><th>Disetujui</th></tr></thead>
+        <tbody>{% for c in kontrak %}<tr><td class="tebal">{{ c.jenis_kontrak }}</td><td>{{ tgl(c.tgl_mulai) }} {{ c.tgl_mulai.year }}</td>
+          <td>{{ (tgl(c.tgl_akhir) ~ ' ' ~ c.tgl_akhir.year) if c.tgl_akhir else 'Tanpa batas' }}</td><td class="muted">{{ c.penyetuju or '–' }}</td></tr>{% endfor %}</tbody></table></div>
+      {% else %}{{ ui.kosong('Belum ada kontrak', 'Catat kontrak dari formulir di bawah.', 'doc', 'netral') }}{% endif %}
+      {% if aktif %}
+      <form class="form-grid mt" method="post" action="/karyawan/{{ kar.karyawan_id }}/kontrak" data-sibuk>
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="field"><label for="k-j">Kontrak baru</label><select id="k-j" name="jenis"><option value="PKWTT">PKWTT (tetap)</option><option value="PKWT">PKWT</option><option value="PROBATION">Probation</option></select></div>
+        <div class="field"><label for="k-m">Mulai</label><input id="k-m" type="date" name="mulai" value="{{ hari }}" required></div>
+        <div class="field"><label for="k-a">Berakhir</label><input id="k-a" type="date" name="akhir"></div>
+        <div class="field"><label>&nbsp;</label><button class="btn s">Catat kontrak</button></div>
+      </form>
+      <div class="faint kecil">Kontrak lama otomatis ditutup sehari sebelum kontrak baru. PKWT atau PKWTT mengakhiri masa percobaan.</div>
+      {% endif %}
+    </section>
+  </div>
+
+  <div class="grid">
+    <section class="card"><div class="card-h"><h2>Offboarding</h2></div>
+      {% if offboarding and offboarding.status_proses in ('DIAJUKAN', 'DIPROSES') %}
+        <div class="angka-kotak"><span>{{ KELUAR[offboarding.jenis_keluar] }}</span><b>Efektif {{ tgl(offboarding.tgl_efektif) }} {{ offboarding.tgl_efektif.year }}</b><small>{{ offboarding.alasan }}</small></div>
+        <div class="note mt-s">{{ ikon('info') }}<span>employee.offboarding sudah dikirim. CRM memindahkan pekerjaan, SCM mengecek barang, Finance mengecek pinjaman.</span></div>
+        <div class="aju-a mt">
+          <form method="post" action="/karyawan/{{ kar.karyawan_id }}/offboarding/selesai" data-sibuk><input type="hidden" name="csrf" value="{{ csrf }}">
+            <button class="btn p sm"{% if offboarding.tgl_efektif > hari %} disabled title="Bisa diselesaikan pada tanggal efektif"{% endif %}>Selesaikan dan nonaktifkan</button></form>
+          <form method="post" action="/karyawan/{{ kar.karyawan_id }}/offboarding/batal" data-sibuk><input type="hidden" name="csrf" value="{{ csrf }}"><button class="btn g sm">Batalkan</button></form>
+        </div>
+      {% elif aktif %}
+        <form class="form-kolom" method="post" action="/karyawan/{{ kar.karyawan_id }}/offboarding" data-sibuk>
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <div class="dua"><div class="field"><label for="o-j">Jenis</label><select id="o-j" name="jenis">{% for kode, label in KELUAR.items() %}<option value="{{ kode }}">{{ label }}</option>{% endfor %}</select></div>
+            <div class="field"><label for="o-e">Tanggal efektif</label><input id="o-e" type="date" name="efektif" min="{{ hari }}" required></div></div>
+          <div class="field"><label for="o-a">Alasan</label><input id="o-a" name="alasan" maxlength="300" required></div>
+          <div class="faint kecil">Resign minimal 30 hari sebelum tanggal efektif. Pada tanggal efektif, status berubah dan employee.terminated dikirim.</div>
+          <button class="btn s">Catat offboarding</button>
+        </form>
+      {% else %}<div class="note">{{ ikon('info') }}<span>Karyawan sudah tidak aktif.</span></div>{% endif %}
+    </section>
+
+    <section class="card"><div class="card-h"><h2>Sertifikat dan disiplin</h2></div>
+      <div class="list">{% for s in sertifikat %}
+        <div class="row"><span class="tile">{{ ikon('badge') }}</span><div class="t"><b>{{ s.nama_sertifikat }}</b><span>{{ s.nomor_sertifikat }}{% if s.tgl_kedaluwarsa %} · sampai {{ tgl(s.tgl_kedaluwarsa) }} {{ s.tgl_kedaluwarsa.year }}{% endif %}</span></div>
+          {% if s.status_sertifikat != 'AKTIF' %}{{ ui.pil('', 'Dicabut') }}{% elif s.sisa_hari is not none and s.sisa_hari <= 60 %}{{ ui.pil('warn', s.sisa_hari ~ ' hari') }}{% else %}{{ ui.pil('ok', 'Berlaku') }}{% endif %}</div>
+      {% endfor %}
+      {% for d in disiplin %}
+        <div class="row"><span class="tile">{{ ikon('alert') }}</span><div class="t"><b>{{ d.jenis_sanksi|replace('_', ' ')|capitalize }}</b><span>{{ tgl(d.tgl_mulai) }} · {{ d.alasan }}</span></div>{{ ui.pil('warn' if d.status_sanksi == 'AKTIF' else '', d.status_sanksi|capitalize) }}</div>
+      {% endfor %}</div>
+      {% if not sertifikat and not disiplin %}{{ ui.kosong('Tidak ada catatan', 'Sertifikat dan sanksi diatur di Kinerja & sertifikat.', 'badge', 'netral') }}{% endif %}
+    </section>
+
+    <section class="card"><div class="card-h"><h2>Event ke modul lain</h2></div>
+      {% if event %}<div class="list">{% for e in event %}
+        <div class="row"><span class="tile">{{ ikon('link') }}</span><div class="t"><b>{{ e.jenis_event }}</b><span>{{ tgl(e.dibuat_pada) }} {{ jam(e.dibuat_pada) }}</span></div>{{ ui.pil_status(e.status_proses) }}</div>
+      {% endfor %}</div>
+      {% else %}{{ ui.kosong('Belum ada event', 'employee.hired, offboarding, dan terminated muncul di sini.', 'link', 'netral') }}{% endif %}
+      {% if bawahan %}<div class="faint kecil mt-s">Atasan dari: {{ bawahan|map(attribute='nama')|join(', ') }}.</div>{% endif %}
+    </section>
+  </div>
+</div>
+{% endblock %}

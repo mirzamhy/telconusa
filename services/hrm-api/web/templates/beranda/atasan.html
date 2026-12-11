@@ -1,0 +1,73 @@
+{% extends "dasar.html" %}
+{% import "_komponen.html" as k %}
+{% block judul %}Selamat {{ salam() }}, {{ pengguna.nama.split(' ')[0] }}{% endblock %}
+{% block sub %}{{ tgl_panjang(hari) }} · Tim Anda, {{ tim|length }} orang{% endblock %}
+{% block isi %}
+{% set n = tim|length %}
+<div class="grid k4">
+  {{ k.kpi('Hadir hari ini', 'team', hadir, 'dari ' ~ n, k.tren('n', ((hadir / n * 100)|round|int if n else 0) ~ '%'),
+      (jumlah_cuti ~ ' cuti, ' if jumlah_cuti else '') ~ (terlambat ~ ' terlambat' if terlambat else 'tidak ada yang terlambat'),
+      k.segs([(hadir - terlambat, 'var(--ok)'), (terlambat, 'var(--warn)'), (jumlah_cuti, 'var(--leave)'), (n - hadir - jumlah_cuti, 'var(--track)')])) }}
+  {{ k.kpi('Menunggu keputusan Anda', 'check', antrean|length, '',
+      k.tren('w', 'terlama ' ~ tgl(antrean[0].diajukan)) if antrean else k.tren('up', 'Beres'),
+      (jumlah_cuti_antrean ~ ' cuti/izin, ' ~ (antrean|length - jumlah_cuti_antrean) ~ ' lembur') if antrean else 'tidak ada pengajuan baru') }}
+  {{ k.kpi('Sedang cuti', 'leave', jumlah_cuti, 'orang',
+      k.tren('', 's.d. ' ~ tgl(cuti_sampai)) if cuti_sampai else '', cuti_nama|join(', ') or 'semua anggota tim masuk') }}
+  {{ k.kpi('Lembur tim bulan ini', 'clock', angka(lembur_jam), 'jam',
+      k.tren('', '+' ~ angka(lembur_menunggu) ~ ' menunggu') if lembur_menunggu else '', 'yang sudah disetujui') }}
+</div>
+
+<div class="grid g-21">
+  <section class="card">
+    <div class="card-h"><h2>Jadwal tim</h2><span class="sp"></span>
+      <div class="legend"><span style="--c:var(--primary)">Pagi</span><span style="--c:var(--sky)">Siang</span><span style="--c:var(--leave)">Cuti, izin</span></div>
+      <span class="ghost">{{ tgl(hari5[0]) }}–{{ tgl(hari5[-1]) }}</span></div>
+    {% if tim %}
+    <div class="tl" style="--hari:{{ hari5|length }}">
+      <div class="hd">Anggota tim</div>
+      {% for d in hari5 %}<div class="hd{% if d == hari %} kini{% endif %}">{% if d == hari %}<em>{{ d.day }}</em>{% else %}{{ d.day }}{% endif %} {{ hari3[d.weekday()] }}</div>{% endfor %}
+      {% for t in tim %}{% set akhir = ' akhir' if loop.last else '' %}
+        <div class="nm{{ akhir }}">{{ k.av(t.nama, t.karyawan_id, 'sm') }}<div>{{ t.nama.split(' ')[:2]|join(' ') }}<span>{{ t.jabatan }}</span></div></div>
+        {% for sel in grid[t.karyawan_id] %}<div class="cell{% if loop.first %} kini{% endif %}{{ akhir }}">{% for b in sel %}<div class="shift {{ b.kelas }}">{{ b.judul }}<span>{{ b.ket }}</span></div>{% endfor %}</div>{% endfor %}
+      {% endfor %}
+    </div>
+    {% else %}{{ k.kosong('Belum ada anggota tim', 'Anggota tim diatur lewat kolom atasan di data karyawan.', 'team', 'netral') }}{% endif %}
+  </section>
+
+  <section class="card">{{ k.kartu_h('Menunggu keputusan Anda', '/persetujuan') }}
+    {% if antrean %}<div class="list">{% for a in antrean %}
+      <div class="row atas">{{ k.av(a.nama, a.karyawan_id) }}
+        <div class="t"><b>{{ a.nama.split(' ')[:2]|join(' ') }} · {{ a.judul }}</b>
+          <span>{{ tgl(a.tanggal) }}{% if a.sampai != a.tanggal %}–{{ tgl(a.sampai) }}{% endif %}{% if a.alasan %} · {{ a.alasan }}{% endif %}</span>
+          <span>Diajukan {{ tgl(a.diajukan) }} {{ jam(a.diajukan) }}</span></div>
+        <div class="acts">
+          <form method="post" action="/persetujuan/{{ a.jenis }}/{{ a.id }}" data-sibuk>
+            <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="keputusan" value="setuju"><input type="hidden" name="kembali" value="/">
+            <button class="btn ok sm">{{ ikon('ok') }}Setujui</button></form>
+          <a class="btn g sm" href="/persetujuan#{{ a.jenis }}-{{ a.id }}">Tolak</a></div></div>
+    {% endfor %}</div>
+    {% else %}{{ k.kosong('Semua pengajuan sudah diputuskan', 'Pengajuan baru dari tim akan muncul di sini.') }}{% endif %}
+  </section>
+</div>
+
+<div class="grid g-12">
+  <section class="card"><div class="card-h"><h2>Lembur tim bulan ini</h2></div>
+    {% set maks = [4] + (lembur.values()|map(attribute='jam')|list) %}
+    {% for t in tim %}{% set l = lembur.get(t.karyawan_id) %}
+      {{ k.hbar(t.nama.split(' ')[0], l.jam if l else 0, maks|max, 'var(--primary)', 'j') }}
+    {% endfor %}
+    {% if lembur_menunggu %}<div class="faint kecil mt-s">{{ angka(lembur_menunggu) }} jam lagi masih menunggu persetujuan Anda.</div>{% endif %}
+  </section>
+
+  <section class="card">{{ k.kartu_h('Kehadiran tim hari ini', '/tim') }}
+    {% if tim %}<div class="tbl-wrap"><table class="tbl">
+      <thead><tr><th>Nama</th><th>Shift</th><th>Keterangan</th><th>Status</th></tr></thead>
+      <tbody>{% for t in tim %}
+        <tr><td><div class="who">{{ k.av(t.nama, t.karyawan_id, 'sm') }}<div><b>{{ t.nama }}</b><span class="code">{{ t.karyawan_id }}</span></div></div></td>
+          <td>{{ t.nama_shift or '–' }}</td><td class="muted">{{ t.ket }}</td><td>{{ k.pil(t.pil[0], t.pil[1]) }}</td></tr>
+      {% endfor %}</tbody>
+    </table></div>
+    {% else %}{{ k.kosong('Belum ada anggota tim', 'Anggota tim diatur lewat kolom atasan di data karyawan.', 'team', 'netral') }}{% endif %}
+  </section>
+</div>
+{% endblock %}

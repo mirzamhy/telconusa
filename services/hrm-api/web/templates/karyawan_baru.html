@@ -1,0 +1,45 @@
+{% extends "dasar.html" %}
+{% import "_komponen.html" as k %}
+{% block sub %}Catat karyawan yang tidak lewat rekrutmen, misalnya karyawan lama yang belum ada di sistem{% endblock %}
+{% block isi %}
+{% set i = isian %}
+<div class="toolbar"><a class="btn s sm" href="/karyawan">{{ ikon('kiri') }}Daftar karyawan</a></div>
+
+<form method="post" action="/karyawan/baru" data-sibuk class="grid">
+  <input type="hidden" name="csrf" value="{{ csrf }}">
+  {% if galat %}<div class="note galat" role="alert">{{ ikon('info') }}<span>{{ galat }}</span></div>{% endif %}
+
+  <section class="card"><div class="card-h"><h2>Data diri</h2></div>
+    <div class="form-grid">
+      <div class="field"><label for="b-n">Nama lengkap</label><input id="b-n" name="nama" value="{{ i.nama or '' }}" required minlength="3"></div>
+      <div class="field"><label for="b-nik">NIK <span class="faint">(opsional)</span></label><input id="b-nik" name="nik" value="{{ i.nik or '' }}" inputmode="numeric" pattern="[0-9]{16}" title="16 angka"></div>
+      <div class="field"><label for="b-e">Email kantor</label><input id="b-e" type="email" name="email" value="{{ i.email or '' }}"></div>
+      <div class="field"><label for="b-t">No. telepon</label><input id="b-t" name="telepon" value="{{ i.telepon or '' }}" inputmode="tel"></div>
+    </div>
+  </section>
+
+  <section class="card"><div class="card-h"><h2>Data kerja</h2></div>
+    <div class="form-grid">
+      <div class="field"><label for="b-j">Jabatan</label><select id="b-j" name="jabatan_id" required>{% for j in jabatan %}<option value="{{ j.jabatan_id }}"{% if j.jabatan_id == i.jabatan_id %} selected{% endif %}>{{ j.nama_jabatan }} · {{ j.nama_departemen }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="b-a">Area</label><select id="b-a" name="area_id"><option value="">–</option>{% for a in area %}<option value="{{ a.area_id }}"{% if a.area_id == i.area_id %} selected{% endif %}>{{ a.nama_area }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="b-at">Atasan</label><select id="b-at" name="atasan_id"><option value="">–</option>{% for o in atasan %}<option value="{{ o.karyawan_id }}"{% if o.karyawan_id == i.atasan_id %} selected{% endif %}>{{ o.nama }} · {{ o.jabatan }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="b-m">Tanggal masuk</label><input id="b-m" type="date" name="tgl_masuk" value="{{ i.tgl_masuk or hari }}" required></div>
+      <div class="field"><label for="b-k">Jenis kontrak</label><select id="b-k" name="jenis_kontrak">{% for x in jenis_kontrak %}<option value="{{ x }}"{% if x == (i.jenis_kontrak or 'PROBATION') %} selected{% endif %}>{{ {'PROBATION': 'Probation', 'PKWT': 'PKWT (kontrak)', 'PKWTT': 'PKWTT (tetap)'}[x] }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="b-ka">Kontrak berakhir</label><input id="b-ka" type="date" name="kontrak_akhir" value="{{ i.kontrak_akhir or '' }}"></div>
+      <div class="field"><label for="b-o">Mulai</label><select id="b-o" name="onboarding"><option value="">Langsung bekerja</option><option value="1"{% if i.onboarding %} selected{% endif %}>Jalani onboarding dulu</option></select></div>
+    </div>
+    <div class="faint kecil mt-s">Probation tanpa tanggal akhir otomatis 90 hari. PKWT wajib punya tanggal akhir. Tanpa onboarding, status langsung Probation (kontrak probation) atau Aktif (PKWT/PKWTT).</div>
+  </section>
+
+  <section class="card"><div class="card-h"><h2>Gaji dan rekening</h2></div>
+    <div class="form-grid">
+      <div class="field"><label for="b-g">Gaji pokok</label><input id="b-g" type="number" name="gaji" value="{{ i.gaji or '' }}" min="1" required></div>
+      <div class="field"><label for="b-p">Status PTKP</label><select id="b-p" name="ptkp">{% for x in ptkp %}<option{% if x == (i.ptkp or 'TK/0') %} selected{% endif %}>{{ x }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="b-b">Bank</label><input id="b-b" name="bank" value="{{ i.bank or '' }}"></div>
+      <div class="field"><label for="b-r">Nomor rekening</label><input id="b-r" name="rekening" value="{{ i.rekening or '' }}" inputmode="numeric"></div>
+    </div>
+  </section>
+
+  <div><button class="btn p">{{ ikon('plus') }}Tambah karyawan</button></div>
+</form>
+{% endblock %}

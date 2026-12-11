@@ -6,8 +6,8 @@ import { HRM_API, SCM_ROLES, saveAuth } from "@/lib/auth";
 
 export default function SCMLoginPage() {
   const router = useRouter();
-  const [email, setEmail] = useState("scm.manager@telconusa.id");
-  const [password, setPassword] = useState("telconusa123");
+  const [email, setEmail] = useState("agus@telkonusa.test");
+  const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -22,7 +22,7 @@ export default function SCMLoginPage() {
         body: JSON.stringify({ email, password }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || "Email atau password salah");
+      if (!res.ok) throw new Error(data.error?.message || data.detail || "Email atau password salah");
       if (!SCM_ROLES.includes(data.user.role)) {
         throw new Error(`Role Anda (${data.user.role}) tidak memiliki akses ke SCM Control Tower. Gunakan Portal Karyawan (:3002/karyawan) atau dashboard divisi Anda.`);
       }
@@ -67,13 +67,22 @@ export default function SCMLoginPage() {
           </button>
         </form>
 
-        <div className="mt-6 pt-4 border-t border-slate-800 flex flex-wrap gap-2 text-[11px]">
-          <button type="button" onClick={() => { setEmail("scm.manager@telconusa.id"); setPassword("telconusa123"); }} className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold cursor-pointer">
-            Raka (Manajer SCM)
-          </button>
-          <button type="button" onClick={() => { setEmail("direktur@telconusa.id"); setPassword("telconusa123"); }} className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold cursor-pointer">
-            Hendra (Direktur)
-          </button>
+        <div className="mt-6 pt-4 border-t border-slate-800 text-[11px]">
+          <div className="text-slate-400 mb-2">Akun demo (password: HRM_DEMO_PASSWORD):</div>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => setEmail("agus@telkonusa.test")} className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold cursor-pointer">
+              Agus (Manajer SCM)
+            </button>
+            <button type="button" onClick={() => setEmail("dewi@telkonusa.test")} className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold cursor-pointer">
+              Dewi (Staf Pengadaan)
+            </button>
+            <button type="button" onClick={() => setEmail("wulan@telkonusa.test")} className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold cursor-pointer">
+              Wulan (Staf Gudang)
+            </button>
+            <button type="button" onClick={() => setEmail("hendra@telkonusa.test")} className="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold cursor-pointer">
+              Hendra (Direktur)
+            </button>
+          </div>
         </div>
       </div>
     </div>

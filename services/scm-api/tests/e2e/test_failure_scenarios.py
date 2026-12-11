@@ -43,7 +43,7 @@ def test_sold_out_ont_goes_through_procurement_and_becomes_ready(
     assert pr_no in run_job("procurement.check_budgets")
     assert _stock_pr(seeded_db, request.stock_request_no).status == "BUDGET_OK"
 
-    # PR -> PO -> persetujuan berjenjang (Rp350.000: cukup SCM_MANAGER).
+    # PR -> PO -> persetujuan Finance (Rp350.000).
     created = client.post(
         f"/api/v1/purchase-requests/{pr_no}/create-po",
         json={"vendor_code": "VEN-0001", "unit_prices": [{"item_sku": "ONT-01", "unit_price": 350_000}]},
@@ -55,7 +55,7 @@ def test_sold_out_ont_goes_through_procurement_and_becomes_ready(
 
     approved = client.post(
         f"/api/v1/purchase-orders/{po_no}/approve", json={"comment": "Untuk TKT-000911"},
-        headers=auth("SCM_MANAGER", "EMP-0020"),
+        headers=auth("FINANCE_MANAGER", "EMP-0030"),
     )
     assert approved.status_code == 200, approved.text
     assert approved.json()["status"] == "APPROVED"

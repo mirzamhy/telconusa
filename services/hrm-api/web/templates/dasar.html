@@ -1,0 +1,69 @@
+{% import "_komponen.html" as k %}
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{ judul_halaman }} · HRMS TelkoNusa</title>
+<script>document.documentElement.dataset.theme = localStorage.getItem('hrm-tema') || '';</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<div class="toasts" id="toasts" role="status" aria-live="polite"{% if flash %} data-flash="{{ flash }}"{% endif %}></div>
+
+<dialog class="cmdk" id="cmdk" aria-label="Cari halaman">
+  <div class="box">
+    <div class="q">{{ ikon('search') }}<input id="cmdq" placeholder="Cari halaman" autocomplete="off" role="combobox" aria-controls="cmdres" aria-expanded="true"></div>
+    <div class="res" id="cmdres" role="listbox"></div>
+    <div class="foot"><span><kbd>↑</kbd> <kbd>↓</kbd> pilih</span><span><kbd>Enter</kbd> buka</span><span><kbd>Esc</kbd> tutup</span></div>
+  </div>
+</dialog>
+
+<div class="app" id="app">
+  <aside class="side" aria-label="Navigasi utama">
+    <div class="brand">
+      <div class="logo">{{ logo() }}</div>
+      <div class="brand-t"><b>HRMS TelkoNusa</b><span>Sistem SDM</span></div>
+      <button class="collapse" type="button" data-aksi="ciut" aria-label="Ciutkan sidebar" title="Ciutkan sidebar ([)">{{ ikon('panel') }}</button>
+    </div>
+    <nav class="nav" id="nav">
+      {% for grup, items in nav %}
+        {% if grup %}<div class="grp" data-grup="{{ grup }}"><button class="grp-h" type="button" data-aksi="grup" aria-expanded="true">{{ ikon('down') }}<span>{{ grup }}</span></button><div class="grp-b"><div>
+        {% else %}<div class="grp-0">{% endif %}
+        {% for m in items %}{% set n = angka_menu.get(m.kunci, 0) %}
+          <a class="item" href="{{ m.url }}" title="{{ m.label }}"{% if m.kunci == aktif %} aria-current="page"{% endif %}>{{ ikon(m.ikon) }}<span class="lbl">{{ m.label }}</span>{% if n %}<span class="count" aria-label="{{ n }} menunggu">{{ n }}</span><span class="dot-n"></span>{% endif %}</a>
+        {% endfor %}
+        {% if grup %}</div></div></div>{% else %}</div>{% endif %}
+      {% endfor %}
+    </nav>
+    <div class="side-foot">
+      <form method="post" action="/keluar"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="item" title="Keluar">{{ ikon('keluar') }}<span class="lbl">Keluar</span></button></form>
+    </div>
+  </aside>
+  <div class="scrim" data-aksi="tutup-laci"></div>
+
+  <main class="main">
+    <header class="top" id="top">
+      <button class="ib menu-btn" type="button" data-aksi="laci" aria-label="Buka menu">{{ ikon('menu') }}</button>
+      <div class="top-t"><h1>{% block judul %}{{ judul_halaman }}{% endblock %}</h1><div class="sub">{% block sub %}{{ tgl_panjang(hari) if hari else peran_label }}{% endblock %}</div></div>
+      <div class="sp"></div>
+      <button class="searchbox" type="button" data-aksi="cari" aria-label="Cari halaman (Ctrl K)">{{ ikon('search') }}<span>Cari halaman</span><kbd>Ctrl K</kbd></button>
+      <button class="ib" type="button" data-aksi="tema" aria-label="Ganti tema terang atau gelap" title="Ganti tema">{{ ikon('moon') }}</button>
+      <div class="vsep"></div>
+      <div class="me">{{ k.av(pengguna.nama, pengguna.karyawan_id, 'lg') }}<div class="me-t"><b>{{ pengguna.nama }}</b><span>{{ peran_label }} · {{ pengguna.karyawan_id }}</span></div></div>
+    </header>
+    <div class="content"><div class="page">{% block isi %}{% endblock %}</div></div>
+  </main>
+
+  <nav class="tabbar" aria-label="Navigasi bawah">
+    {% for m in tab %}<a href="{{ m.url }}"{% if m.kunci == aktif %} aria-current="page"{% endif %}>{{ ikon(m.ikon) }}{{ m.label.split(' ')[0] }}</a>{% endfor %}
+  </nav>
+</div>
+<script type="application/json" id="data-menu">{{ menu_json }}</script>
+</body>
+</html>

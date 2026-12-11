@@ -1,0 +1,28 @@
+{% extends "dasar.html" %}
+{% import "_komponen.html" as k %}
+{% block sub %}Slip per karyawan untuk setiap periode{% endblock %}
+{% block isi %}
+{% set terbit = slip|selectattr('status_terbit', 'equalto', 'TERBIT')|list %}
+<div class="grid k4">
+  {{ k.kpi('Karyawan di periode', 'users', slip|length, '', '', kode or '–') }}
+  {{ k.kpi('Slip terbit', 'doc', terbit|length, 'dari ' ~ slip|length, k.tren('up' if slip and terbit|length == slip|length else 'w', ((terbit|length / slip|length * 100)|round|int if slip else 0) ~ '%'), 'terbit setelah payroll.paid dari Finance', k.meter((terbit|length / slip|length * 100) if slip else 0, 'var(--ok)')) }}
+  {{ k.kpi('Total gaji bersih', 'money', jt(slip|sum(attribute='gaji_bersih')), 'jt', '', 'semua karyawan di periode ini') }}
+  {{ k.kpi('Gagal transfer', 'alert', slip|selectattr('status_transfer', 'equalto', 'GAGAL')|list|length, '', '', 'menunggu dibayar ulang Finance') }}
+</div>
+<section class="card">
+  <form class="toolbar" method="get" action="/slip"><h2>Slip {{ kode or '' }}</h2>
+    <select class="pilihan" name="p" aria-label="Periode" onchange="this.form.submit()">
+      {% for p in daftar %}<option{% if p.kode_periode == kode %} selected{% endif %}>{{ p.kode_periode }}</option>{% endfor %}</select></form>
+  {% if slip %}<div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>Karyawan</th><th>Nomor slip</th><th class="r">Gaji kotor</th><th class="r">Potongan</th><th class="r">Gaji bersih</th><th>Transfer</th><th>Slip</th><th></th></tr></thead>
+    <tbody>{% for r in slip %}
+      <tr><td><div class="who">{{ k.av(r.nama, r.karyawan_id, 'sm') }}<div><b>{{ r.nama }}</b><span>{{ r.jabatan }}</span></div></div></td>
+        <td class="code">{{ r.nomor_slip or '–' }}</td>
+        <td class="r">{{ rupiah(r.total_pendapatan) }}</td><td class="r neg">{{ rupiah(-r.total_potongan) }}</td><td class="r tebal">{{ rupiah(r.gaji_bersih) }}</td>
+        <td>{% if r.status_transfer %}{{ k.pil('ok' if r.status_transfer in ('BERHASIL', 'DIBAYAR_ULANG') else 'bad', 'Berhasil' if r.status_transfer == 'BERHASIL' else ('Dibayar ulang' if r.status_transfer == 'DIBAYAR_ULANG' else 'Gagal')) }}{% else %}{{ k.pil('', 'Belum') }}{% endif %}</td>
+        <td>{{ k.pil('ok', 'Terbit') if r.status_terbit == 'TERBIT' else k.pil('', 'Belum terbit') }}</td>
+        <td class="r"><a class="btn s sm" href="/slip/{{ r.payroll_karyawan_id }}">Lihat</a></td></tr>
+    {% endfor %}</tbody></table></div>
+  {% else %}{{ k.kosong('Belum ada data payroll', 'Pilih periode yang sudah dihitung.', 'doc', 'netral') }}{% endif %}
+</section>
+{% endblock %}

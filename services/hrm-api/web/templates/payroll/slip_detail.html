@@ -1,0 +1,8 @@
+{% extends "dasar.html" %}
+{% import "payroll/_slip.html" as s %}
+{% block sub %}{{ kepala.kode_periode }} · {{ kepala.karyawan_id }}{% endblock %}
+{% block isi %}
+<div class="toolbar tanpa-cetak"><a class="btn s sm" href="{{ kembali }}">{{ ikon('kiri') }}Kembali ke daftar slip</a><span class="sp"></span>
+  <button class="btn p sm" type="button" onclick="window.print()">{{ ikon('unduh') }}Cetak atau simpan PDF</button></div>
+{{ s.lembar(kepala, baris) }}
+{% endblock %}
