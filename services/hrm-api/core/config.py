@@ -19,6 +19,8 @@ def muat_config():
         "DATABASE_URL": os.environ["DATABASE_URL"],
         # Domain ngrok HRM, ditampilkan di halaman Koneksi modul sebagai alamat untuk kelompok lain
         "NGROK_DOMAIN": (os.getenv("NGROK_DOMAIN") or "").strip().removeprefix("https://").rstrip("/") or None,
+        # API lokal agen ngrok. Di Docker agennya container terpisah (http://ngrok:4040).
+        "NGROK_API_URL": (os.getenv("NGROK_API_URL") or "http://127.0.0.1:4040").rstrip("/"),
         "DB_POOL_MAX": int(os.getenv("DB_POOL_MAX", "5")),
         "JWT_SECRET": os.environ["JWT_SECRET"],
         "JWT_MENIT": int(os.getenv("JWT_MENIT", "60")),

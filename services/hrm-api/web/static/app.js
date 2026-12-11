@@ -69,7 +69,11 @@
     const a = e.target.closest('[data-aksi]');
     if (a) { a.dataset.aksi === 'grup' ? grup(a) : AKSI[a.dataset.aksi]?.(); }
     const d = e.target.closest('[data-isi-username]');
-    if (d) { $('#u').value = d.dataset.isiUsername; $('#pw').focus(); }
+    if (d) {
+      $('#u').value = d.dataset.isiUsername;
+      if (d.dataset.isiPassword) { $('#pw').value = d.dataset.isiPassword; d.form.requestSubmit(); }
+      else $('#pw').focus();
+    }
   });
   document.addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && dlg) { e.preventDefault(); bukaCmd(); }

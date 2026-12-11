@@ -21,15 +21,6 @@ async def koneksi(request: Request, p=Depends(butuh_menu("koneksi"))):
                   outbox=request.app.state.cfg.get("OUTBOX_OTOMATIS"))
 
 
-@router.post("/koneksi/{m}/uji")
-async def uji_webhook(request: Request, m: str, csrf: str = Form(""), p=Depends(butuh_menu("koneksi"))):
-    cek_csrf(request, csrf)
-    if m not in MODUL:
-        raise HTTPException(404)
-    pesan = await run_in_threadpool(services.kirim_event_uji, request.app.state.cfg, m)
-    return alihkan("/koneksi", pesan)
-
-
 @router.post("/koneksi/alamat")
 def simpan_alamat(request: Request, crm: str = Form(""), scm: str = Form(""), finance: str = Form(""),
                   csrf: str = Form(""), p=Depends(butuh_menu("koneksi"))):
@@ -41,8 +32,18 @@ def simpan_alamat(request: Request, crm: str = Form(""), scm: str = Form(""), fi
     return alihkan("/koneksi", f"Base URL disimpan: {pesan}")
 
 
+# Didaftarkan sebelum /koneksi/{m}/uji; kalau tidak, "alamat" tertangkap sebagai {m} dan dijawab 404.
 @router.post("/koneksi/alamat/uji")
 def uji_alamat(request: Request, crm: str = Form(""), scm: str = Form(""), finance: str = Form(""),
                csrf: str = Form(""), p=Depends(butuh_menu("koneksi"))):
     cek_csrf(request, csrf)
     return alihkan("/koneksi", alamat_layanan.uji(request.app.state.cfg))
+
+
+@router.post("/koneksi/{m}/uji")
+async def uji_webhook(request: Request, m: str, csrf: str = Form(""), p=Depends(butuh_menu("koneksi"))):
+    cek_csrf(request, csrf)
+    if m not in MODUL:
+        raise HTTPException(404)
+    pesan = await run_in_threadpool(services.kirim_event_uji, request.app.state.cfg, m)
+    return alihkan("/koneksi", pesan)

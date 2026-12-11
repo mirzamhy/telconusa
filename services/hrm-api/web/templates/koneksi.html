@@ -18,9 +18,9 @@
     <div class="kv"><span>Webhook event</span><b class="code-v">POST {{ alamat.url }}/api/v1/events</b></div>
     <div class="kv"><span>Dokumentasi</span><b class="code-v">{{ alamat.url }}/docs</b></div>
     <div class="kv"><span>Untuk monorepo TelcoNusa</span><b class="code-v">HRM_API_URL={{ alamat.url }} · webhook {{ alamat.url }}/internal/events</b></div>
-    {% if not alamat.aktif %}<div class="note warn mt-s">{{ ikon('alert') }}<span>Domain ngrok sudah diisi di .env, tapi tunnel-nya belum menyala. Jalankan <b>start.bat</b> (bukan start-lokal.bat) supaya kelompok lain bisa memanggil alamat ini.</span></div>{% endif %}
+    {% if not alamat.aktif %}<div class="note warn mt-s">{{ ikon('alert') }}<span>Domain ngrok sudah diisi di .env, tapi tunnel-nya belum menyala. Nyalakan container <b>ngrok</b> (<code>docker compose up -d ngrok</code>) atau <b>start.bat</b> supaya kelompok lain bisa memanggil alamat ini.</span></div>{% endif %}
   {% else %}
-    <div class="note">{{ ikon('info') }}<span>HRM sedang berjalan di laptop ini saja. Jalankan <b>start.bat</b> untuk membuka tunnel ngrok, lalu bagikan alamatnya ke CRM, SCM, dan Finance.</span></div>
+    <div class="note">{{ ikon('info') }}<span>HRM sedang berjalan di laptop ini saja. Isi <b>NGROK_DOMAIN</b> di .env lalu nyalakan container <b>ngrok</b> (atau <b>start.bat</b>) untuk membuka tunnel, lalu bagikan alamatnya ke CRM, SCM, dan Finance.</span></div>
   {% endif %}
   {% if not outbox %}<div class="note warn mt-s">{{ ikon('alert') }}<span>Pengiriman event sedang mati (mode lokal). Event baru tetap tersimpan dan terkirim saat HRM dijalankan dengan <b>start.bat</b>.</span></div>{% endif %}
 </section>
