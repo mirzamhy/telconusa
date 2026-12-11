@@ -22,7 +22,8 @@ def client():
         pytest.skip("TEST_DATABASE_URL belum diisi")
     cfg = {"DATABASE_URL": dsn, "DB_POOL_MAX": 2, "JWT_SECRET": "w" * 40, "JWT_MENIT": 60,
            "CLIENT_SECRET": {"CRM": "rahasia-crm"}, "WEBHOOK_SECRET": {}, "WEBHOOK_URL": {},
-           "BASE_URL": {}, "SECRET_HRM_DI": {}, "HARI_DEMO": "2026-11-24", "DEMO": True}
+           "BASE_URL": {}, "SECRET_HRM_DI": {}, "HARI_DEMO": "2026-11-24", "DEMO": True,
+           "DEMO_PASSWORD": PW}
     with TestClient(create_app(cfg)) as c:
         akun.buat_akun_demo(PW)
         yield c
@@ -43,6 +44,15 @@ def test_login_benar(client):
     r = masuk(client, "rina")
     assert r.status_code == 303 and r.headers["location"] == "/"
     assert client.cookies.get("hrm_sesi")
+
+
+def test_password_demo_hanya_untuk_localhost(client):
+    """Tombol akun demo mengisi password hanya bila dashboard dibuka di laptop sendiri, bukan lewat ngrok."""
+    lokal = client.get("/masuk", headers={"host": "localhost:8002"}).text
+    publik = client.get("/masuk", headers={"host": "contoh.ngrok-free.dev"}).text
+    assert f'data-isi-password="{PW}"' in lokal and "klik untuk masuk" in lokal
+    assert "data-isi-password" not in publik and PW not in publik
+    assert 'data-isi-username="sari"' in publik
 
 
 def test_login_salah_pesannya_sama(client):
@@ -191,3 +201,10 @@ def test_integrasi_saring_dan_kirim_ulang(client):
     r = client.post("/integrasi/kirim-ulang", data={"csrf": csrf(client, "/integrasi")}, follow_redirects=False)
     assert r.status_code == 303
     assert db.satu("select status_proses from hrm.catatan_event where event_id = 'uji-gagal-1'")["status_proses"] == "MENUNGGU"
+
+
+def test_tes_koneksi_alamat_tidak_404(client):
+    """/koneksi/alamat/uji tidak boleh tertangkap route /koneksi/{m}/uji."""
+    masuk(client, "sari")
+    r = client.post("/koneksi/alamat/uji", data={"csrf": csrf(client, "/koneksi")}, follow_redirects=False)
+    assert r.status_code == 303 and r.headers["location"].startswith("/koneksi")

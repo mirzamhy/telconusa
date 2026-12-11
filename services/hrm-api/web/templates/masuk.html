@@ -37,10 +37,10 @@
     </div>
     <button class="btn p lg">Masuk</button>
     {% if demo %}
-    <div class="divider">akun demo</div>
+    <div class="divider">{{ 'akun demo · klik untuk masuk' if demo[0].password else 'akun demo' }}</div>
     <div class="akun">
       {% for d in demo %}
-      <button type="button" data-isi-username="{{ d.username }}">{{ k.av(d.nama, d.karyawan_id, 'sm') }}<span class="t"><b>{{ d.nama }}</b><span>{{ d.jabatan }}</span></span>{{ k.pil('' if d.peran_label == 'Karyawan' else 'info', d.peran_label) }}</button>
+      <button type="button" data-isi-username="{{ d.username }}"{% if d.password %} data-isi-password="{{ d.password }}"{% endif %}>{{ k.av(d.nama, d.karyawan_id, 'sm') }}<span class="t"><b>{{ d.nama }}</b><span>{{ d.jabatan }}</span></span>{{ k.pil('' if d.peran_label == 'Karyawan' else 'info', d.peran_label) }}</button>
       {% endfor %}
     </div>
     {% endif %}

@@ -219,9 +219,9 @@ def status_modul(app):
 
 
 def alamat_publik(cfg):
-    """Alamat ngrok HRM yang sedang aktif. Dibaca dari API lokal ngrok (port 4040) kalau start.bat jalan."""
+    """Alamat ngrok HRM yang sedang aktif, dibaca dari API lokal agen ngrok (NGROK_API_URL)."""
     try:
-        r = requests.get("http://127.0.0.1:4040/api/tunnels", timeout=1)
+        r = requests.get(f"{cfg.get('NGROK_API_URL') or 'http://127.0.0.1:4040'}/api/tunnels", timeout=1)
         for t in r.json().get("tunnels", []):
             if t.get("public_url", "").startswith("https://"):
                 return {"url": t["public_url"], "aktif": True}

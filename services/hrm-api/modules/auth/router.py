@@ -23,11 +23,23 @@ def _lanjut_aman(lanjut):
     return lanjut if lanjut and lanjut.startswith("/") and not lanjut.startswith("//") else "/"
 
 
+_HOST_LOKAL = {"localhost", "127.0.0.1", "::1"}
+
+
+def _password_demo(request):
+    """Password demo hanya dikirim ke browser yang membuka dashboard langsung di laptop ini.
+    Lewat alamat publik (ngrok) Host-nya domain ngrok, jadi password tidak ikut terkirim."""
+    if request.url.hostname not in _HOST_LOKAL:
+        return None
+    return request.app.state.cfg.get("DEMO_PASSWORD")
+
+
 def _demo(request):
     if not request.app.state.cfg.get("DEMO"):
         return []
+    password = _password_demo(request)
     return [{"username": p.username, "nama": p.nama, "jabatan": p.jabatan, "karyawan_id": p.karyawan_id,
-             "peran_label": menu.label_peran(p.peran)}
+             "peran_label": menu.label_peran(p.peran), "password": password}
             for p in services.pengguna_demo([u for _, u, _ in akun_services.AKUN_DEMO])]
 
 
