@@ -136,15 +136,21 @@ def test_webhook_tanda_tangan_salah(client):
 def test_webhook_payroll_paid_dan_duplikat(client):
     event = {"event_id": "evt_fin_001", "event_type": "payroll.paid", "version": 1, "source": "finance",
              "correlation_id": "PAY-2026-11",
-             "data": {"payroll_run_id": "PAY-2026-11", "payments": [
-                 {"employee_id": "EMP-0042", "status": "PAID", "payment_ref": "TRF-0001",
-                  "paid_at": "2026-11-28T09:00:00+07:00"}]}}
+             "data": {"payroll_run_id": "PAY-2026-11", "payment_ref": "JE-000123",
+                      "paid_at": "2026-11-28T09:00:00+07:00"}}
     r1 = kirim_event(client, "FINANCE", event)
     r2 = kirim_event(client, "FINANCE", event)
     assert r1.json()["status"] == "DIPROSES"
     assert r2.json()["status"] == "DUPLICATE"
     status = db.satu("select status_periode from hrm.periode_payroll where kode_periode = 'PAY-2026-11'")
     assert status["status_periode"] == "PAID"
+    # tanpa rincian per karyawan: semua karyawan di periode tercatat dibayar dengan referensi jurnal Finance
+    belum = db.satu("""select count(*) filter (where t.status_transfer is distinct from 'BERHASIL') as belum,
+                              count(*) filter (where t.ref_pembayaran_finance = 'JE-000123') as ref
+                         from hrm.payroll_karyawan pk join hrm.periode_payroll p using (periode_payroll_id)
+                         left join hrm.hasil_transfer_gaji t using (payroll_karyawan_id)
+                        where p.kode_periode = 'PAY-2026-11'""")
+    assert belum["belum"] == 0 and belum["ref"] >= 1
 
 
 def test_outbox_terkirim_dengan_hmac(app, client, monkeypatch):

@@ -45,6 +45,11 @@ alter table hrm.tugas_tiket add column if not exists work_order_code text null;
 create unique index if not exists uq_tugas_tiket_work_order on hrm.tugas_tiket (work_order_code)
   where work_order_code is not null;
 
+-- Insentif teknisi Rp25.000 per tiket selesai (untuk database yang dibuat sebelum komponen ini ada).
+insert into hrm.komponen_gaji (kode_komponen, nama_komponen, jenis_komponen, tetap, sumber_komponen, masuk_dasar_pph21, urutan_tampil)
+values ('INSENTIF_TIKET', 'Insentif tiket selesai', 'PENDAPATAN', false, 'KINERJA', true, 66)
+on conflict (kode_komponen) do nothing;
+
 create table if not exists hrm.rating_teknisi (
   ticket_code text primary key,
   karyawan_id text not null references hrm.karyawan (karyawan_id),

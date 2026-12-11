@@ -23,6 +23,7 @@ BATAS_BPJS_KES = 12_000_000
 BATAS_JP = 10_547_400
 JAM_PER_BULAN = 173
 BONUS_REFERRAL_PER_USE = 10_000
+INSENTIF_PER_TIKET = 25_000
 
 # TER bulanan (PP 58/2023): (batas atas penghasilan bruto, tarif). Kategori A: TK/0, TK/1, K/0.
 # B: TK/2, TK/3, K/1, K/2. C: K/3.
@@ -76,10 +77,11 @@ def kali_lembur(jam, jenis_hari):
     return 1.5 * min(jam, 1) + 2 * max(jam - 1, 0)
 
 
-def hitung_karyawan(k, hari_kerja, hadir_tepat, alpa, lembur_rows, bonus_referral=0):
+def hitung_karyawan(k, hari_kerja, hadir_tepat, alpa, lembur_rows, bonus_referral=0, tiket_selesai=0):
     """Hitung satu karyawan. Mengembalikan daftar (kode_komponen, nominal, kuantitas, tarif, dasar, keterangan).
 
     `bonus_referral` = jumlah pemakaian kode referral karyawan pada periode ini; tiap pemakaian Rp10.000.
+    `tiket_selesai` = tiket CRM yang diselesaikan teknisi pada periode ini; tiap tiket Rp25.000.
     """
     upah = k["gaji_pokok"] + k["tunjangan_jabatan"]
     baris = [("GAJI_POKOK", k["gaji_pokok"], None, None, None, None)]
@@ -98,6 +100,9 @@ def hitung_karyawan(k, hari_kerja, hadir_tepat, alpa, lembur_rows, bonus_referra
         baris.append(("BONUS_REFERRAL", BONUS_REFERRAL_PER_USE * bonus_referral, bonus_referral,
                       BONUS_REFERRAL_PER_USE, None,
                       f"{bonus_referral} pemakaian kode referral x Rp10.000"))
+    if tiket_selesai:
+        baris.append(("INSENTIF_TIKET", INSENTIF_PER_TIKET * tiket_selesai, tiket_selesai, INSENTIF_PER_TIKET, None,
+                      f"{tiket_selesai} tiket selesai x Rp25.000"))
     if alpa and hari_kerja:
         baris.append(("POT_ABSENSI", _bulat(upah / hari_kerja * alpa), alpa, _bulat(upah / hari_kerja), upah,
                       f"{alpa} hari alpa"))
@@ -185,7 +190,11 @@ def hitung_periode(periode_id, penghitung_id):
             referral = conn.execute("""select count(*) as n from hrm.pemakaian_referral
                                           where karyawan_id = %s and dipakai_pada::date between %s and %s""",
                                     (kid, mulai, akhir)).fetchone()["n"]
-            baris = hitung_karyawan(k, hari_kerja, ab["tepat"], ab["alpa"], lembur, referral)
+            tiket = conn.execute("""select count(*) as n from hrm.tugas_tiket
+                                     where karyawan_id = %s and status = 'SELESAI'
+                                       and (selesai_pada at time zone 'Asia/Jakarta')::date between %s and %s""",
+                                 (kid, mulai, akhir)).fetchone()["n"]
+            baris = hitung_karyawan(k, hari_kerja, ab["tepat"], ab["alpa"], lembur, referral, tiket)
             baris.append(_pph(baris, komponen, k["status_ptkp"], finance))
             for kode, nominal, qty, tarif, dasar, ket in baris:
                 conn.execute("""insert into hrm.detail_payroll (payroll_karyawan_id, komponen_id, nominal, kuantitas, tarif,

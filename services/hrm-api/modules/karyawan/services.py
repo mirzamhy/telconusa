@@ -3,6 +3,7 @@ import re
 from datetime import timedelta
 
 from core import db
+from modules.karyawan.akses import siapkan_akses
 from core.errors import GagalPutus
 from modules.absensi.services import karyawan_aktif
 
@@ -91,7 +92,7 @@ def id_karyawan_berikut(conn):
     return f"EMP-{(r['n'] or 0) + 1:04d}"
 
 
-def tambah_karyawan(d, saya):
+def tambah_karyawan(d, saya, password=None):
     """Tambah karyawan langsung (misalnya karyawan lama yang belum tercatat), tanpa lewat rekrutmen.
 
     d: nama, nik, jabatan_id, area_id, atasan_id, email, telepon, tgl_masuk, onboarding (bool),
@@ -147,7 +148,8 @@ def tambah_karyawan(d, saya):
                         values (%s, %s, %s, %s, %s)""", (kid, jenis, mulai, akhir, saya))
         if status == "ONBOARDING":
             conn.execute("insert into hrm.onboarding (karyawan_id, tgl_mulai) values (%s, %s)", (kid, mulai))
-    return kid
+        akses = siapkan_akses(conn, kid, password)
+    return kid, akses
 
 
 def ubah_karyawan(karyawan_id, jabatan_id, area_id, atasan_id, gaji, ptkp, bank, rekening, email):
