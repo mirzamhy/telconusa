@@ -81,3 +81,28 @@ def test_rating_lama_tanpa_ticket_code_disimpan(client):
     assert r.status_code == 200 and r.json()["status"] == "processed", r.text
     row = db.satu("select skor, komentar from hrm.rating_teknisi where ticket_code = %s", ("WO-LEGACY-2",))
     assert row == {"skor": 4, "komentar": "rapi"}
+
+
+def test_rating_dengan_work_order_masuk_ke_tiket_pasangannya(client):
+    """Urutan nyata dari CRM: WO tanpa tiket, WO dipasangkan ke tiket, tiket selesai, rating hanya membawa WO."""
+    kirim(client, "workorder.assigned", {"work_order_code": "WO-PAS-1", "technician_employee_id": "EMP-0042"},
+          "evt_pas_1")
+    kirim(client, "technician.rated", {"work_order_code": "WO-PAS-1", "technician_employee_id": "EMP-0045",
+                                       "rating_score": 3}, "evt_pas_2")
+    kirim(client, "workorder.assigned", {"ticket_code": "TKT-PAS-1", "work_order_code": "WO-PAS-1",
+                                         "technician_employee_id": "EMP-0045"}, "evt_pas_3")
+    kirim(client, "ticket.assigned", {"ticket_code": "TKT-PAS-1", "technician_employee_id": "EMP-0045",
+                                      "assigned_by": "EMP-0007", "city_code": "BDG"}, "evt_pas_4")
+    kirim(client, "ticket.resolved", {"ticket_code": "TKT-PAS-1", "technician_employee_id": "EMP-0045",
+                                      "type": "INSTALLATION"}, "evt_pas_5")
+    r = kirim(client, "technician.rated", {"work_order_code": "WO-PAS-1", "technician_employee_id": "EMP-0045",
+                                           "rating_score": 5, "rating_comment": "mantap"}, "evt_pas_6")
+    assert r.status_code == 200 and r.json()["status"] == "processed", r.text
+
+    tiket = db.semua("select ticket_code, work_order_code, karyawan_id, status, ditugaskan_oleh "
+                     "from hrm.tugas_tiket where ticket_code in ('WO-PAS-1', 'TKT-PAS-1')")
+    assert tiket == [{"ticket_code": "TKT-PAS-1", "work_order_code": "WO-PAS-1", "karyawan_id": "EMP-0045",
+                      "status": "SELESAI", "ditugaskan_oleh": "EMP-0007"}]
+    rating = db.semua("select ticket_code, skor, komentar from hrm.rating_teknisi "
+                      "where ticket_code in ('WO-PAS-1', 'TKT-PAS-1')")
+    assert rating == [{"ticket_code": "TKT-PAS-1", "skor": 5, "komentar": "mantap"}]

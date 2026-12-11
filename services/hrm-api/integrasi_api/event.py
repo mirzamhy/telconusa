@@ -85,24 +85,58 @@ def _karyawan_ada(conn, karyawan_id):
         raise ApiError(422, "EMPLOYEE_NOT_FOUND", f"Karyawan {karyawan_id} tidak ada di HRM")
 
 
-def proses_tiket_ditugaskan(conn, data, event_id):
-    """ticket.assigned (CRM): teknisi ditandai sibuk sampai ticket.resolved.
+def kode_tiket(conn, data):
+    """Kode tiket HRM untuk sebuah event: ticket_code kalau ada, kalau tidak dicari dari work_order_code.
 
-    `work_order_code` diterima sebagai cadangan `ticket_code` supaya event CRM versi lama tetap diproses.
+    Work order yang belum pernah dipasangkan ke tiket tetap dipakai apa adanya (CRM versi lama).
+    """
+    if data.get("ticket_code"):
+        return data["ticket_code"]
+    wo = data.get("work_order_code")
+    if not wo:
+        return None
+    row = conn.execute("select ticket_code from hrm.tugas_tiket where work_order_code = %s", (wo,)).fetchone()
+    return row["ticket_code"] if row else wo
+
+
+def sambung_work_order(conn, tiket, wo):
+    """Pasangkan work order ke tiket. Baris dan rating yang sempat tercatat atas kode WO dipindah ke tiket."""
+    if not tiket or not wo or tiket == wo:
+        return
+    conn.execute("update hrm.tugas_tiket set work_order_code = null where work_order_code = %s and ticket_code <> %s",
+                 (wo, tiket))
+    conn.execute("delete from hrm.tugas_tiket where ticket_code = %s", (wo,))
+    conn.execute("""update hrm.rating_teknisi set ticket_code = %(t)s where ticket_code = %(wo)s
+                      and not exists (select 1 from hrm.rating_teknisi where ticket_code = %(t)s)""",
+                 {"t": tiket, "wo": wo})
+    conn.execute("delete from hrm.rating_teknisi where ticket_code = %s", (wo,))
+    conn.execute("update hrm.tugas_tiket set work_order_code = %s where ticket_code = %s", (wo, tiket))
+
+
+def proses_tiket_ditugaskan(conn, data, event_id):
+    """ticket.assigned / workorder.assigned (CRM): teknisi ditandai sibuk sampai ticket.resolved.
+
+    workorder.assigned membawa pasangan ticket_code dan work_order_code; pasangan itu disimpan supaya
+    rating yang hanya membawa work_order_code masuk ke tiket yang benar.
     """
     teknisi = data.get("technician_employee_id")
     _karyawan_ada(conn, teknisi)
-    tiket = data.get("ticket_code") or data.get("work_order_code")
+    tiket = kode_tiket(conn, data)
     if not tiket:
         raise ApiError(422, "VALIDATION_FAILED", "ticket.assigned harus memuat ticket_code")
+    wo = data.get("work_order_code")
+    sambung_work_order(conn, tiket, wo)
     conn.execute("""
-        insert into hrm.tugas_tiket (ticket_code, karyawan_id, status, subscription_code, city_code,
+        insert into hrm.tugas_tiket (ticket_code, work_order_code, karyawan_id, status, subscription_code, city_code,
                                      ditugaskan_oleh, ditugaskan_pada)
-        values (%(t)s, %(k)s, 'DITUGASKAN', %(sub)s, %(kota)s, %(oleh)s, coalesce(%(pada)s::timestamptz, now()))
+        values (%(t)s, %(wo)s, %(k)s, 'DITUGASKAN', %(sub)s, %(kota)s, %(oleh)s, coalesce(%(pada)s::timestamptz, now()))
         on conflict (ticket_code) do update set karyawan_id = excluded.karyawan_id, status = 'DITUGASKAN',
-               ditugaskan_oleh = excluded.ditugaskan_oleh, ditugaskan_pada = excluded.ditugaskan_pada,
-               selesai_pada = null""",
-                 {"t": tiket, "k": teknisi, "sub": data.get("subscription_code"),
+               work_order_code = coalesce(excluded.work_order_code, hrm.tugas_tiket.work_order_code),
+               subscription_code = coalesce(excluded.subscription_code, hrm.tugas_tiket.subscription_code),
+               city_code = coalesce(excluded.city_code, hrm.tugas_tiket.city_code),
+               ditugaskan_oleh = coalesce(excluded.ditugaskan_oleh, hrm.tugas_tiket.ditugaskan_oleh),
+               ditugaskan_pada = excluded.ditugaskan_pada, selesai_pada = null""",
+                 {"t": tiket, "wo": wo, "k": teknisi, "sub": data.get("subscription_code"),
                   "kota": data.get("city_code"), "oleh": data.get("assigned_by"), "pada": data.get("assigned_at")})
     return "DIPROSES"
 
@@ -111,7 +145,7 @@ def proses_tiket_selesai(conn, data, event_id):
     """ticket.resolved (CRM): teknisi bebas lagi. Kalau ticket.assigned belum datang, tetap dicatat selesai."""
     teknisi = data.get("technician_employee_id")
     _karyawan_ada(conn, teknisi)
-    tiket = data.get("ticket_code") or data.get("work_order_code")
+    tiket = kode_tiket(conn, data)
     if not tiket:
         raise ApiError(422, "VALIDATION_FAILED", "ticket.resolved harus memuat ticket_code")
     conn.execute("""
@@ -153,7 +187,7 @@ def proses_rating(conn, data, event_id):
         values (%(t)s, %(k)s, %(s)s, %(c)s, coalesce(%(pada)s::timestamptz, now()))
         on conflict (ticket_code) do update set skor = excluded.skor, komentar = excluded.komentar,
                dinilai_pada = excluded.dinilai_pada""",
-                 {"t": data.get("ticket_code") or data.get("work_order_code"), "k": teknisi, "s": skor,
+                 {"t": kode_tiket(conn, data), "k": teknisi, "s": skor,
                   "c": data.get("rating_comment"), "pada": data.get("rated_at")})
     return "DIPROSES"
 
@@ -164,7 +198,7 @@ def proses_kit_reconciled(conn, data, event_id):
     Payload lama hanya membawa `work_order_code`, jadi baris tugas yang sudah ada yang ditutup.
     Event tanpa penugasan sebelumnya diabaikan (tidak mengarang karyawan).
     """
-    tiket = data.get("ticket_code") or data.get("work_order_code")
+    tiket = kode_tiket(conn, data)
     if not tiket:
         return "DIABAIKAN"
     row = conn.execute("""update hrm.tugas_tiket
