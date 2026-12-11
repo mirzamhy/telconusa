@@ -1,18 +1,19 @@
-"""Halaman Kinerja & sertifikat (Staf HR)."""
+"""KPI karyawan (Staf/Manajer HR), Kinerja saya (karyawan), Sertifikat & disiplin (HR)."""
 from datetime import date
 
-import requests
 from fastapi import APIRouter, Depends, Form, Request
+from fastapi.responses import RedirectResponse
 
-from core.errors import ApiError, GagalPutus
+from core.errors import GagalPutus
 from modules.absensi import services as absensi_services
-from modules.integrasi.klien import ambil_kpi
+from modules.payroll.hitung import BONUS_REFERRAL_PER_USE, INSENTIF_PER_TIKET
 from web.akses import butuh_menu, cek_csrf
 from web.tampilan import alihkan, hari_ini, render
 
 from . import aktivitas, services
 
 router = APIRouter(include_in_schema=False)
+TARIF = {"tiket": INSENTIF_PER_TIKET, "referral": BONUS_REFERRAL_PER_USE}
 
 
 def _jalankan(tujuan, fungsi, *args):
@@ -22,75 +23,82 @@ def _jalankan(tujuan, fungsi, *args):
         return alihkan(tujuan, str(e))
 
 
-# ---------- Kinerja, sertifikat, disiplin ----------
+def periode_halaman(request, bulan):
+    """(hari, periode yang dilihat, navigasi bulan sebelum/sesudah). Periode setelah bulan berjalan tidak dibuka."""
+    hari = hari_ini(request)
+    p = aktivitas.periode_untuk(hari, bulan)
+    berjalan = aktivitas.periode_untuk(hari)
+    if p["akhir"] > berjalan["akhir"]:
+        p = berjalan
+    return hari, p, {"lalu": aktivitas.geser(p, -1),
+                     "depan": aktivitas.geser(p, 1) if p["kode"] != berjalan["kode"] else None,
+                     "berjalan": p["kode"] == berjalan["kode"]}
+
+
+# ---------- KPI karyawan (HR) ----------
+
+@router.get("/kpi")
+def kpi(request: Request, bulan: str = "", u=Depends(butuh_menu("kpi"))):
+    hari, p, nav = periode_halaman(request, bulan)
+    return render(request, "hr/kpi.html", aktif="kpi", hari=hari, p=p, navp=nav, tarif=TARIF,
+                  baris=aktivitas.ringkasan(p, hari))
+
+
+# ---------- Kinerja saya (karyawan) ----------
+
+@router.get("/kinerja-saya")
+def kinerja_saya(request: Request, bulan: str = "", u=Depends(butuh_menu("kinerja_saya"))):
+    hari, p, nav = periode_halaman(request, bulan)
+    return render(request, "saya/kinerja.html", aktif="kinerja_saya", hari=hari, p=p, navp=nav, tarif=TARIF,
+                  r=aktivitas.satu(p, hari, u.karyawan_id), lini=aktivitas.linimasa(p, u.karyawan_id),
+                  dasar_url="/kinerja-saya?")
+
+
+# ---------- Sertifikat & disiplin (HR) ----------
 
 @router.get("/kinerja")
-def kinerja(request: Request, tahun: int = 0, kuartal: int = 0, tab: str = "kinerja", isi: str = "",
-            u=Depends(butuh_menu("kinerja"))):
+def kinerja_lama(tab: str = ""):
+    """Alamat lama: penilaian dan aktivitas pindah ke /kpi, sertifikat dan disiplin ke /sertifikat."""
+    return RedirectResponse(f"/sertifikat?tab={tab}" if tab in ("sertifikat", "disiplin") else "/kpi", 303)
+
+
+@router.get("/sertifikat")
+def sertifikat_halaman(request: Request, tab: str = "sertifikat", u=Depends(butuh_menu("sertifikat"))):
     hari = hari_ini(request)
-    tahun = tahun or hari.year
-    kuartal = kuartal if 1 <= kuartal <= 4 else (hari.month - 1) // 3 + 1
-    bagian = tab if tab in ("kinerja", "aktivitas", "sertifikat", "disiplin") else "kinerja"
-    # ?isi=EMP-xxxx mengisi formulir penilaian dengan usulan KPI dari aktivitas karyawan itu.
-    usulan = next(iter(aktivitas.ringkasan(tahun, kuartal, isi)), None) if isi and bagian == "kinerja" else None
-    if usulan and usulan["usulan_kpi"] is not None:
-        usulan["referensi"] = aktivitas.referensi_usulan(usulan)
-    else:
-        usulan = None
-    return render(request, "hr/kinerja.html", aktif="kinerja", hari=hari, tahun=tahun, kuartal=kuartal, bagian=bagian,
-                  penilaian=services.penilaian(tahun, kuartal), sertifikat=services.sertifikat_semua(hari),
-                  disiplin=services.disiplin_semua(), semua=absensi_services.karyawan_aktif(),
-                  aktivitas=aktivitas.ringkasan(tahun, kuartal) if bagian == "aktivitas" else [], usulan=usulan)
+    bagian = tab if tab in ("sertifikat", "disiplin") else "sertifikat"
+    sertifikat, semua = services.sertifikat_semua(hari), absensi_services.karyawan_aktif()
+    punya_k3 = {s["karyawan_id"] for s in sertifikat if s["status_sertifikat"] == "AKTIF"
+                and s["jenis_sertifikat"] == "K3_KETINGGIAN" and (s["sisa_hari"] is None or s["sisa_hari"] >= 0)}
+    tanpa_k3 = [o for o in semua if o["kelompok_kerja"] == "TEKNISI" and o["karyawan_id"] not in punya_k3]
+    return render(request, "hr/sertifikat.html", aktif="sertifikat", hari=hari, bagian=bagian, sertifikat=sertifikat,
+                  disiplin=services.disiplin_semua(), semua=semua, tanpa_k3=tanpa_k3)
 
 
-@router.post("/kinerja/penilaian")
-def penilaian(request: Request, karyawan_id: str = Form(""), tahun: int = Form(...), kuartal: int = Form(...),
-              kpi: str = Form(""), perilaku: float = Form(...), kehadiran: str = Form(""), sumber: str = Form("INTERNAL"),
-              referensi: str = Form(""), csrf: str = Form(""), u=Depends(butuh_menu("kinerja"))):
-    cek_csrf(request, csrf)
-    tujuan = f"/kinerja?tahun={tahun}&kuartal={kuartal}"
-    try:
-        if sumber == "CRM" and not kpi:
-            r = ambil_kpi(request.app.state.cfg, karyawan_id, f"{tahun}-Q{kuartal}")
-            kpi = r.get("score") if isinstance(r, dict) else None
-            referensi = referensi or (r.get("kpi_id") if isinstance(r, dict) else "")
-            if kpi is None:
-                return alihkan(tujuan, "CRM tidak mengirim nilai KPI untuk karyawan dan kuartal ini.")
-        nilai_hadir = float(kehadiran) if kehadiran else services.kehadiran_kuartal(karyawan_id, tahun, kuartal)
-        if nilai_hadir is None:
-            return alihkan(tujuan, "Belum ada jadwal di kuartal itu, isi nilai kehadiran secara manual.")
-        return _jalankan(tujuan, services.simpan_penilaian, u.karyawan_id, karyawan_id, tahun, kuartal, float(kpi),
-                         perilaku, nilai_hadir, sumber, referensi)
-    except (ApiError, requests.RequestException) as e:
-        return alihkan(tujuan, f"Gagal mengambil KPI dari CRM: {getattr(e, 'message', e.__class__.__name__)}")
-    except ValueError:
-        return alihkan(tujuan, "Nilai KPI dan kehadiran harus angka.")
-
-
-@router.post("/kinerja/sertifikat")
+@router.post("/sertifikat")
 def sertifikat(request: Request, karyawan_id: str = Form(""), jenis: str = Form(""), nama: str = Form(""),
                nomor: str = Form(""), terbit: date = Form(...), kedaluwarsa: str = Form(""), csrf: str = Form(""),
-               u=Depends(butuh_menu("kinerja"))):
+               u=Depends(butuh_menu("sertifikat"))):
     cek_csrf(request, csrf)
-    return _jalankan("/kinerja?tab=sertifikat", services.simpan_sertifikat, karyawan_id, jenis, nama, nomor, terbit,
+    return _jalankan("/sertifikat", services.simpan_sertifikat, karyawan_id, jenis, nama, nomor, terbit,
                      date.fromisoformat(kedaluwarsa) if kedaluwarsa else None)
 
 
-@router.post("/kinerja/sertifikat/{sid}/cabut")
-def cabut(request: Request, sid: int, csrf: str = Form(""), u=Depends(butuh_menu("kinerja"))):
+@router.post("/sertifikat/{sid}/cabut")
+def cabut(request: Request, sid: int, csrf: str = Form(""), u=Depends(butuh_menu("sertifikat"))):
     cek_csrf(request, csrf)
-    return _jalankan("/kinerja?tab=sertifikat", services.cabut_sertifikat, sid)
+    return _jalankan("/sertifikat", services.cabut_sertifikat, sid)
 
 
-@router.post("/kinerja/disiplin")
+@router.post("/disiplin")
 def disiplin(request: Request, karyawan_id: str = Form(""), jenis: str = Form(""), alasan: str = Form(""),
-             mulai: date = Form(...), akhir: str = Form(""), csrf: str = Form(""), u=Depends(butuh_menu("kinerja"))):
+             mulai: date = Form(...), akhir: str = Form(""), csrf: str = Form(""), u=Depends(butuh_menu("sertifikat"))):
     cek_csrf(request, csrf)
-    return _jalankan("/kinerja?tab=disiplin", services.simpan_disiplin, u.karyawan_id, karyawan_id, jenis, alasan, mulai,
-                     date.fromisoformat(akhir) if akhir else None)
+    return _jalankan("/sertifikat?tab=disiplin", services.simpan_disiplin, u.karyawan_id, karyawan_id, jenis, alasan,
+                     mulai, date.fromisoformat(akhir) if akhir else None)
 
 
-@router.post("/kinerja/disiplin/{did}/{status}")
-def disiplin_status(request: Request, did: int, status: str, csrf: str = Form(""), u=Depends(butuh_menu("kinerja"))):
+@router.post("/disiplin/{did}/{status}")
+def disiplin_status(request: Request, did: int, status: str, csrf: str = Form(""),
+                    u=Depends(butuh_menu("sertifikat"))):
     cek_csrf(request, csrf)
-    return _jalankan("/kinerja?tab=disiplin", services.ubah_disiplin, did, status.upper())
+    return _jalankan("/sertifikat?tab=disiplin", services.ubah_disiplin, did, status.upper())

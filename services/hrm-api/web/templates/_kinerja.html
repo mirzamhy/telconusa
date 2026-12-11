@@ -1,0 +1,52 @@
+{# Potongan bersama Kinerja saya dan profil karyawan: navigasi periode, angka bulan ini, linimasa kerja. #}
+{% import "_komponen.html" as ui %}
+
+{% macro nav_periode(p, nav, url) %}
+<div class="periode-nav">
+  <a class="ghost" href="{{ url }}bulan={{ nav.lalu.kode }}" aria-label="Periode {{ nav.lalu.label }}">{{ ikon('kiri') }}{{ nav.lalu.label }}</a>
+  <div class="periode-t"><b>{{ p.label }}</b><span>{{ tgl(p.mulai) }} – {{ tgl(p.akhir) }} {{ p.akhir.year }}{% if nav.berjalan %} · berjalan{% endif %}</span></div>
+  {% if nav.depan %}<a class="ghost" href="{{ url }}bulan={{ nav.depan.kode }}" aria-label="Periode {{ nav.depan.label }}">{{ nav.depan.label }}{{ ikon('chev') }}</a>{% else %}<span class="ghost kosong" aria-hidden="true"></span>{% endif %}
+</div>
+{% endmacro %}
+
+{% macro angka_bulan(r, tarif, p) %}
+<div class="kotak-auto">
+  {% if r and r.teknisi %}
+  <div class="angka-kotak"><span>Tiket selesai</span><b>{{ r.selesai }}</b><small>{% if r.ditugaskan %}{{ r.ditugaskan }} ditugaskan bulan ini{% else %}belum ada tugas baru{% endif %}{% if r.dikerjakan %} · {{ r.dikerjakan }} masih dikerjakan{% endif %}</small></div>
+  <div class="angka-kotak"><span>Rating pelanggan</span><b>{{ (angka(r.rata_rating) ~ ' / 5') if r.jumlah_rating else '–' }}</b><small>{{ (r.jumlah_rating ~ ' rating · rata-rata lama ' ~ r.rata_lama) if r.jumlah_rating else 'belum ada rating bulan ini' }}</small></div>
+  {% endif %}
+  {% if r and r.sales %}
+  <div class="angka-kotak"><span>Pelanggan referral</span><b>{{ r.pelanggan }}</b><small>order memakai kode referral</small></div>
+  {% endif %}
+  <div class="angka-kotak"><span>Kehadiran</span><b>{{ (r.persen_hadir ~ '%') if r and r.persen_hadir is not none else '–' }}</b><small>{% if r and r.terjadwal %}{{ r.hadir }} dari {{ r.terjadwal }} hari terjadwal{% if r.terlambat %} · {{ r.terlambat }} terlambat{% endif %}{% else %}belum ada jadwal{% endif %}</small></div>
+  {% if r and r.teknisi %}
+  <div class="angka-kotak"><span>Skor KPI</span><b>{{ angka(r.skor_kpi) if r.skor_kpi is not none else '–' }}</b><small>{{ '70% rating + 30% tiket selesai' if r.jumlah_rating else ('dari tiket selesai, belum ada rating' if r.skor_kpi is not none else 'muncul setelah ada tiket selesai') }}</small></div>
+  {% endif %}
+  <div class="angka-kotak sorot"><span>Insentif ke slip {{ p.kode_payroll }}</span><b>Rp{{ angka(r.insentif if r else 0) }}</b><small>{% if r and (r.selesai or r.pelanggan) %}{% if r.selesai %}{{ r.selesai }} tiket × Rp{{ angka(tarif.tiket) }}{% endif %}{% if r.selesai and r.pelanggan %} + {% endif %}{% if r.pelanggan %}{{ r.pelanggan }} referral × Rp{{ angka(tarif.referral) }}{% endif %}{% else %}di luar gaji pokok dan tunjangan{% endif %}</small></div>
+</div>
+{% endmacro %}
+
+{% macro linimasa(lini, kosong_teks) %}
+{% set JENIS = {'tugas': ('pin', 'info'), 'selesai': ('ok', 'ok'), 'rating': ('badge', 'warn'), 'referral': ('link', 'info'),
+                'masuk': ('clock', ''), 'pulang': ('keluar', ''), 'absen': ('alert', 'bad')} %}
+{% if lini %}
+<ol class="lini">
+  {% for h in lini %}
+  <li class="lini-hari">
+    <div class="lini-tgl"><b>{{ h.tanggal.day }}</b><span>{{ hari_singkat(h.tanggal) }} · {{ tgl(h.tanggal).split(' ')[1] }}</span></div>
+    <ul>
+      {% for e in h.kejadian %}{% set gaya = JENIS[e.jenis] %}
+      <li class="lini-e {{ e.jenis }}">
+        <span class="lini-ic {{ gaya[1] }}">{{ ikon(gaya[0]) }}</span>
+        <div class="lini-isi">
+          <div class="lini-judul"><b>{{ e.judul }}</b>{% if e.waktu %}<time datetime="{{ e.waktu.isoformat() }}">{{ jam(e.waktu) }}</time>{% endif %}</div>
+          {% if e.kode or e.ket %}<span>{% if e.kode %}<code>{{ e.kode }}</code>{% endif %}{% if e.kode and e.ket %} · {% endif %}{{ e.ket }}</span>{% endif %}
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+  </li>
+  {% endfor %}
+</ol>
+{% else %}{{ ui.kosong('Belum ada kegiatan di periode ini', kosong_teks, 'pin', 'netral') }}{% endif %}
+{% endmacro %}

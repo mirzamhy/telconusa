@@ -279,7 +279,7 @@ def beranda_staf_hr(p, hari):
             from hrm.kontrak_kerja kk where kk.tgl_akhir between %(h)s and %(batas)s
           union all
           select 4, s.karyawan_id, s.nama_sertifikat, 'Kedaluwarsa ', s.tgl_kedaluwarsa,
-                 s.tgl_kedaluwarsa - %(h)s, '/kinerja', 'Ingatkan'
+                 s.tgl_kedaluwarsa - %(h)s, '/sertifikat', 'Ingatkan'
             from hrm.sertifikat s where s.status_sertifikat = 'AKTIF' and s.tgl_kedaluwarsa between %(h)s and %(batas)s
         ) x
         join hrm.karyawan k on k.karyawan_id = x.karyawan_id

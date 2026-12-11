@@ -1,0 +1,33 @@
+{% extends "dasar.html" %}
+{% import "_komponen.html" as k %}
+{% import "_kinerja.html" as kin %}
+{% block sub %}Kinerja per periode gaji dari tiket CRM, rating pelanggan, referral, dan absensi{% endblock %}
+{% block isi %}
+{% set teknisi = baris|selectattr('teknisi')|list %}
+{% set dinilai = teknisi|selectattr('skor_kpi', 'ne', none)|list %}
+{% set total_insentif = baris|sum(attribute='insentif') %}
+<div class="grid k4">
+  {{ k.kpi('Tiket selesai', 'ok', baris|sum(attribute='selesai'), '', '', (teknisi|length) ~ ' teknisi · ' ~ (baris|sum(attribute='dikerjakan')) ~ ' masih dikerjakan') }}
+  {{ k.kpi('Rata-rata skor KPI', 'naik', (dinilai|sum(attribute='skor_kpi') / dinilai|length)|round(1) if dinilai else '–', '', '', (dinilai|length) ~ ' teknisi punya skor') }}
+  {{ k.kpi('Pelanggan referral', 'link', baris|sum(attribute='pelanggan'), '', '', 'order dengan kode referral sales') }}
+  {{ k.kpi('Insentif ke payroll', 'money', jt(total_insentif) if total_insentif >= 1000000 else angka(total_insentif), 'jt' if total_insentif >= 1000000 else 'Rp', '', 'masuk ' ~ p.kode_payroll ~ ' saat dihitung') }}
+</div>
+
+<section class="card">
+  {{ kin.nav_periode(p, navp, '/kpi?') }}
+  {% if baris %}<div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>Karyawan</th><th>Tiket selesai</th><th class="r">Rata-rata lama</th><th class="r">Rating</th><th class="r">Referral</th><th class="r">Kehadiran</th><th class="r">Skor KPI</th><th class="r">Insentif</th></tr></thead>
+    <tbody>{% for r in baris %}
+      <tr><td><div class="who">{{ k.av(r.nama, r.karyawan_id, 'sm') }}<div><b><a href="/karyawan/{{ r.karyawan_id }}?bulan={{ p.kode }}#kinerja">{{ r.nama }}</a></b><span>{{ r.jabatan }}</span></div></div></td>
+        <td>{% if r.ditugaskan or r.selesai %}<div class="saldo"><span></span>{% set pct = r.persen_selesai if r.persen_selesai is not none else 100 %}{{ k.meter(pct, 'var(--ok)' if pct >= 80 else ('var(--warn)' if pct >= 50 else 'var(--bad)')) }}<b>{{ r.selesai }}{% if r.ditugaskan %}/{{ r.ditugaskan }}{% endif %}</b></div>{% if r.dikerjakan %}<div class="faint kecil">{{ r.dikerjakan }} masih dikerjakan</div>{% endif %}{% else %}<span class="faint">–</span>{% endif %}</td>
+        <td class="r">{{ r.rata_lama }}</td>
+        <td class="r">{% if r.jumlah_rating %}<b>{{ angka(r.rata_rating) }}</b><span class="faint kecil"> / 5 · {{ r.jumlah_rating }}</span>{% else %}<span class="faint">–</span>{% endif %}</td>
+        <td class="r">{{ r.pelanggan or '–' }}</td>
+        <td class="r">{% if r.persen_hadir is not none %}{{ r.persen_hadir }}%<div class="faint kecil">{{ r.hadir }}/{{ r.terjadwal }} hari</div>{% else %}<span class="faint">–</span>{% endif %}</td>
+        <td class="r">{% if r.skor_kpi is not none %}<span class="kpi-skor {{ 'ok' if r.skor_kpi >= 80 else ('warn' if r.skor_kpi >= 60 else 'bad') }}">{{ angka(r.skor_kpi) }}</span>{% else %}<span class="faint">–</span>{% endif %}</td>
+        <td class="r tebal">{{ ('Rp' ~ angka(r.insentif)) if r.insentif else '–' }}</td></tr>
+    {% endfor %}</tbody></table></div>
+  {% else %}{{ k.kosong('Belum ada karyawan di periode ini', 'Karyawan muncul setelah tanggal masuknya.', 'users', 'netral') }}{% endif %}
+  <div class="faint kecil mt-s">Periode = periode gaji {{ p.kode_payroll }} ({{ tgl(p.mulai) }}–{{ tgl(p.akhir) }}). Skor KPI teknisi = 70% rating pelanggan (1–5 dijadikan 0–100) + 30% tiket selesai dibanding yang ditugaskan; muncul setelah ada tiket selesai atau rating, dan dikirim ke CRM sebagai kpi_score untuk memilih teknisi. Insentif = tiket selesai × Rp{{ angka(tarif.tiket) }} + pelanggan referral × Rp{{ angka(tarif.referral) }}, sama dengan baris INSENTIF_TIKET dan BONUS_REFERRAL di slip. Klik nama untuk melihat linimasa kerjanya.</div>
+</section>
+{% endblock %}
