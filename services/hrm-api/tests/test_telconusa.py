@@ -177,3 +177,22 @@ def test_cors_login_dari_web_lain_tanpa_cookie(client):
     assert r.status_code == 200
     assert r.headers["access-control-allow-origin"] == "*"
     assert "access-control-allow-credentials" not in r.headers
+
+
+def test_cors_menerima_web_tim_lain_lewat_ngrok():
+    """CORS_ORIGINS berisi localhost saja, tapi web tim lain yang dibuka lewat ngrok tetap boleh login."""
+    cfg = {"DATABASE_URL": "postgresql://x/y", "DB_POOL_MAX": 1, "JWT_SECRET": "z" * 40, "JWT_MENIT": 60,
+           "CLIENT_SECRET": {}, "WEBHOOK_SECRET": {}, "WEBHOOK_URL": {}, "BASE_URL": {}, "SECRET_HRM_DI": {},
+           "CORS_ORIGINS": ["http://localhost:3001"]}
+    from main import create_app
+    from fastapi.testclient import TestClient
+    c = TestClient(create_app(cfg))
+    def preflight(origin):
+        return c.options("/api/v1/auth/login", headers={
+            "Origin": origin, "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type,ngrok-skip-browser-warning"})
+    for origin in ("http://localhost:3001", "https://tim-crm.ngrok-free.dev", "https://abc-12.ngrok-free.app"):
+        r = preflight(origin)
+        assert r.status_code == 200 and r.headers["access-control-allow-origin"] == origin, origin
+    for origin in ("https://jahat.example.com", "http://tim-crm.ngrok-free.dev", "https://x.ngrok-free.dev.jahat.com"):
+        assert preflight(origin).status_code == 400, origin
