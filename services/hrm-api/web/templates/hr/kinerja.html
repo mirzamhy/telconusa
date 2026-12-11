@@ -14,7 +14,7 @@
   {{ k.kpi('Sanksi aktif', 'alert', sanksi_aktif|length, '', '', (sanksi_aktif|selectattr('jenis_sanksi', 'equalto', 'SKORSING')|list|length) ~ ' skorsing') }}
 </div>
 
-<nav class="seg" aria-label="Bagian">{% for kunci, label in [('kinerja', 'Penilaian kinerja'), ('sertifikat', 'Sertifikat'), ('disiplin', 'Disiplin')] %}
+<nav class="seg" aria-label="Bagian">{% for kunci, label in [('kinerja', 'Penilaian kinerja'), ('aktivitas', 'Aktivitas & KPI'), ('sertifikat', 'Sertifikat'), ('disiplin', 'Disiplin')] %}
   <a href="/kinerja?tab={{ kunci }}&tahun={{ tahun }}&kuartal={{ kuartal }}" aria-current="{{ 'true' if bagian == kunci else 'false' }}">{{ label }}</a>{% endfor %}</nav>
 
 {% if bagian == 'kinerja' %}
@@ -38,17 +38,39 @@
   <section class="card"><div class="card-h"><h2>Isi penilaian</h2></div>
     <form class="form-kolom" method="post" action="/kinerja/penilaian" data-sibuk>
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="tahun" value="{{ tahun }}"><input type="hidden" name="kuartal" value="{{ kuartal }}">
-      <div class="field"><label for="p-k">Karyawan</label><select id="p-k" name="karyawan_id" required>{% for o in semua if o.karyawan_id != pengguna.karyawan_id %}<option value="{{ o.karyawan_id }}">{{ o.nama }} · {{ o.jabatan }}</option>{% endfor %}</select></div>
-      <div class="field"><label for="p-s">Sumber KPI</label><select id="p-s" name="sumber"><option value="INTERNAL">Internal (isi manual)</option><option value="CRM">CRM (GET /kpi, untuk sales dan teknisi)</option><option value="SCM">SCM</option></select></div>
-      <div class="dua"><div class="field"><label for="p-kpi">Nilai KPI</label><input id="p-kpi" type="number" name="kpi" min="0" max="100" step="0.01" placeholder="kosongkan jika dari CRM"></div>
+      <div class="field"><label for="p-k">Karyawan</label><select id="p-k" name="karyawan_id" required>{% for o in semua if o.karyawan_id != pengguna.karyawan_id %}<option value="{{ o.karyawan_id }}"{% if usulan and o.karyawan_id == usulan.karyawan_id %} selected{% endif %}>{{ o.nama }} · {{ o.jabatan }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="p-s">Sumber KPI</label><select id="p-s" name="sumber"><option value="INTERNAL">Internal (isi manual)</option><option value="CRM"{% if usulan %} selected{% endif %}>CRM (GET /kpi, untuk sales dan teknisi)</option><option value="SCM">SCM</option></select></div>
+      <div class="dua"><div class="field"><label for="p-kpi">Nilai KPI</label><input id="p-kpi" type="number" name="kpi" min="0" max="100" step="0.01" placeholder="kosongkan jika dari CRM"{% if usulan %} value="{{ usulan.usulan_kpi }}"{% endif %}></div>
         <div class="field"><label for="p-per">Perilaku</label><input id="p-per" type="number" name="perilaku" min="0" max="100" step="0.01" required></div></div>
       <div class="dua"><div class="field"><label for="p-had">Kehadiran</label><input id="p-had" type="number" name="kehadiran" min="0" max="100" step="0.01" placeholder="otomatis dari absensi"></div>
-        <div class="field"><label for="p-ref">Referensi KPI</label><input id="p-ref" name="referensi" placeholder="KPI-2026-Q4-0042"></div></div>
+        <div class="field"><label for="p-ref">Referensi KPI</label><input id="p-ref" name="referensi" placeholder="KPI-2026-Q4-0042"{% if usulan %} value="{{ usulan.referensi }}"{% endif %}></div></div>
+      {% if usulan %}<div class="note">{{ ikon('info') }}<span>KPI {{ usulan.nama }} diisi dari usulan HRM: {{ usulan.referensi|replace('HRM otomatis: ', '') }}. Boleh diubah sebelum disimpan.</span></div>{% endif %}
       <div class="faint kecil">Kehadiran dihitung dari absensi kuartal itu kalau dikosongkan: tepat waktu 1, terlambat 0,5, dibagi hari terjadwal.</div>
       <button class="btn p">Simpan penilaian Q{{ kuartal }}</button>
     </form>
   </section>
 </div>
+
+{% elif bagian == 'aktivitas' %}
+<section class="card">
+  <form class="toolbar" method="get" action="/kinerja"><h2>Aktivitas Q{{ kuartal }} {{ tahun }}</h2>
+    <input type="hidden" name="tab" value="aktivitas">
+    <select class="pilihan" name="kuartal" onchange="this.form.submit()" aria-label="Kuartal">{% for q in range(1, 5) %}<option value="{{ q }}"{% if q == kuartal %} selected{% endif %}>Q{{ q }}</option>{% endfor %}</select>
+    <input class="pilihan" type="number" name="tahun" value="{{ tahun }}" style="width:90px" onchange="this.form.submit()" aria-label="Tahun"></form>
+  {% if aktivitas %}<div class="tbl-wrap"><table class="tbl">
+    <thead><tr><th>Karyawan</th><th>Tiket selesai</th><th class="r">Rata-rata lama</th><th class="r">Rating</th><th class="r">Pelanggan referral</th><th class="r">Usulan KPI</th><th></th></tr></thead>
+    <tbody>{% for r in aktivitas %}
+      <tr><td><div class="who">{{ k.av(r.nama, r.karyawan_id, 'sm') }}<div><b><a href="/karyawan/{{ r.karyawan_id }}">{{ r.nama }}</a></b><span>{{ r.jabatan }}</span></div></div></td>
+        <td>{% if r.ditugaskan %}<div class="saldo"><span></span>{{ k.meter(r.persen_selesai, 'var(--ok)' if r.persen_selesai >= 80 else ('var(--warn)' if r.persen_selesai >= 50 else 'var(--bad)')) }}<b>{{ r.selesai }}/{{ r.ditugaskan }}</b></div>{% else %}<span class="faint">–</span>{% endif %}</td>
+        <td class="r">{{ r.rata_lama }}</td>
+        <td class="r">{% if r.jumlah_rating %}<b>{{ angka(r.rata_rating) }}</b><span class="faint kecil"> / 5 · {{ r.jumlah_rating }} rating</span>{% else %}<span class="faint">–</span>{% endif %}</td>
+        <td class="r">{{ r.pelanggan or '–' }}</td>
+        <td class="r tebal">{{ angka(r.usulan_kpi) if r.usulan_kpi is not none else '–' }}</td>
+        <td class="r">{% if r.usulan_kpi is not none %}{% if r.kpi_tersimpan is not none %}<span class="faint kecil">dinilai {{ angka(r.kpi_tersimpan) }} · </span>{% endif %}<a class="link" href="/kinerja?tab=kinerja&tahun={{ tahun }}&kuartal={{ kuartal }}&isi={{ r.karyawan_id }}">{{ 'Nilai ulang' if r.kpi_tersimpan is not none else 'Pakai di penilaian' }}{{ ikon('chev') }}</a>{% endif %}</td></tr>
+    {% endfor %}</tbody></table></div>
+  {% else %}{{ k.kosong('Belum ada aktivitas di kuartal ini', 'Tiket, rating, dan pemakaian referral muncul setelah CRM mengirim event ticket.assigned, ticket.resolved, technician.rated, dan referral.used.', 'badge', 'netral') }}{% endif %}
+  <div class="faint kecil mt-s">Usulan KPI teknisi = 70% rating (1–5 dijadikan skala 100) + 30% tiket selesai dibanding tiket yang ditugaskan. Kalau baru ada salah satunya, dipakai yang ada. Usulan muncul setelah ada tiket selesai atau rating. Pelanggan referral hanya ditampilkan karena aturan insentif marketing belum disepakati. Tiket dihitung pada kuartal tanggal ditugaskan.</div>
+</section>
 
 {% elif bagian == 'sertifikat' %}
 <div class="grid g-21 rata-atas">

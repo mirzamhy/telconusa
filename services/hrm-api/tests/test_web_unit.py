@@ -153,3 +153,23 @@ def test_kirim_batch_diam_kalau_tidak_ada_webhook_siap():
     from modules.integrasi.outbox import kirim_batch
     # Tidak menyentuh database sama sekali kalau belum ada satu pun webhook yang diatur.
     assert kirim_batch({"WEBHOOK_URL": {}, "WEBHOOK_SECRET": {}}) == 0
+
+
+def test_usulan_kpi_teknisi():
+    from modules.kinerja.aktivitas import rentang_kuartal, usulan_kpi
+    assert usulan_kpi(0, 0, None, 0) is None
+    assert usulan_kpi(2, 0, None, 0) is None                     # semua tiket masih dikerjakan
+    assert usulan_kpi(4, 3, None, 0) == 75.0                     # hanya penyelesaian
+    assert usulan_kpi(0, 0, 4.5, 2) == 90.0                      # hanya rating
+    assert usulan_kpi(4, 3, 4.5, 2) == round(0.7 * 90 + 0.3 * 75, 2)
+    assert rentang_kuartal(2026, 4)[1].isoformat() == "2027-01-01"
+    assert rentang_kuartal(2026, 1)[0].isoformat() == "2026-01-01"
+
+
+def test_lama_pengerjaan_dalam_menit_kalau_kurang_dari_sejam():
+    from modules.kinerja.aktivitas import lama_teks
+    assert lama_teks(None) == "–"
+    assert lama_teks(0.004) == "< 1 menit"
+    assert lama_teks(0.0193) == "1 menit"
+    assert lama_teks(0.5) == "30 menit"
+    assert lama_teks(4.5) == "4,5 jam"
