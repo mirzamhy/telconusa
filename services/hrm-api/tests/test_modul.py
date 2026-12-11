@@ -125,23 +125,15 @@ def test_atur_shift_dan_saldo(client):
     assert "tidak boleh lebih kecil" in kirim(client, "/cuti/saldo", karyawan_id="EMP-0044", tahun="2026", hak="2")[1]
 
 
-def test_kinerja_sertifikat_disiplin(client):
+def test_sertifikat_disiplin(client):
     masuk(client, "lina")
-    kirim(client, "/kinerja/penilaian", karyawan_id="EMP-0042", tahun="2026", kuartal="4", kpi="88", perilaku="80",
-          kehadiran="", sumber="INTERNAL")
-    p = db.satu("select * from hrm.penilaian_kinerja where karyawan_id = 'EMP-0042' and tahun = 2026 and kuartal = 4")
-    assert p and p["penilai_id"] == "EMP-0010" and 0 <= p["nilai_kehadiran"] <= 100
-    assert "diri sendiri" in kirim(client, "/kinerja/penilaian", karyawan_id="EMP-0010", tahun="2026", kuartal="4",
-                                   kpi="90", perilaku="90", kehadiran="90")[1]
-    assert "CRM" in kirim(client, "/kinerja/penilaian", karyawan_id="EMP-0043", tahun="2026", kuartal="4", kpi="",
-                          perilaku="80", kehadiran="90", sumber="CRM")[1]  # alamat CRM belum diisi
-    kirim(client, "/kinerja/sertifikat", karyawan_id="EMP-0045", jenis="K3_KETINGGIAN", nama="K3 Bekerja di Ketinggian",
+    kirim(client, "/sertifikat", karyawan_id="EMP-0045", jenis="K3_KETINGGIAN", nama="K3 Bekerja di Ketinggian",
           nomor="K3H-2026-0045", terbit="2026-11-20", kedaluwarsa="2029-11-20")
-    assert "sudah terdaftar" in kirim(client, "/kinerja/sertifikat", karyawan_id="EMP-0045", jenis="K3_KETINGGIAN",
+    assert "sudah terdaftar" in kirim(client, "/sertifikat", karyawan_id="EMP-0045", jenis="K3_KETINGGIAN",
                                       nama="K3", nomor="K3H-2026-0045", terbit="2026-11-20")[1]
-    assert "wajib punya tanggal akhir" in kirim(client, "/kinerja/disiplin", karyawan_id="EMP-0045", jenis="SKORSING",
+    assert "wajib punya tanggal akhir" in kirim(client, "/disiplin", karyawan_id="EMP-0045", jenis="SKORSING",
                                                 alasan="x", mulai="2026-11-24")[1]
-    kirim(client, "/kinerja/disiplin", karyawan_id="EMP-0045", jenis="SKORSING", alasan="Tidak memakai APD", mulai="2026-11-25",
+    kirim(client, "/disiplin", karyawan_id="EMP-0045", jenis="SKORSING", alasan="Tidak memakai APD", mulai="2026-11-25",
           akhir="2026-11-27")
     tersedia = db.semua("select karyawan_id from hrm.fn_karyawan_tersedia('TEKNISI', 'AREA-JKT-SEL', '2026-11-25', 'SFT-PAGI')")
     assert "EMP-0045" not in [r["karyawan_id"] for r in tersedia]  # skorsing menutup penugasan dari CRM

@@ -1,5 +1,6 @@
 """Tes dashboard web terhadap database uji (supabase/01-06). Jalankan lewat scripts/uji_lokal.py."""
 import os
+from datetime import date
 import re
 
 import pytest
@@ -212,7 +213,7 @@ def test_tes_koneksi_alamat_tidak_404(client):
 
 
 def test_aktivitas_dan_kpi_dari_event_crm(client):
-    """Tiket, rating, dan referral dari event CRM tampil di Kinerja dan profil, dengan usulan KPI."""
+    """Tiket, rating, dan referral dari event CRM tampil di KPI karyawan, profil, dan Kinerja saya per periode gaji."""
     db.satu("""insert into hrm.tugas_tiket (ticket_code, karyawan_id, status, jenis_tiket, city_code, ditugaskan_oleh,
                                            ditugaskan_pada, selesai_pada)
                values ('TKT-UJI-1', 'EMP-0044', 'SELESAI', 'INSTALLATION', 'JKT', 'EMP-0007',
@@ -227,19 +228,38 @@ def test_aktivitas_dan_kpi_dari_event_crm(client):
                values ('evt_uji_ref_1', 'REF-EMP0047', 'EMP-0047', 'ORD-UJI-1', 'CUS-UJI-1', 'FIBER-50',
                        '2026-11-12T10:00:00+07:00')
                on conflict do nothing returning 1""")
-    baris = {r["karyawan_id"]: r for r in aktivitas.ringkasan(2026, 4)}
+    db.satu("""insert into hrm.tugas_tiket (ticket_code, karyawan_id, status, jenis_tiket, city_code, ditugaskan_oleh,
+                                           ditugaskan_pada, selesai_pada)
+               values ('TKT-UJI-3', 'EMP-0042', 'SELESAI', 'INSTALLATION', 'JKT', 'EMP-0007',
+                       '2026-11-18T08:15:00+07:00', '2026-11-18T10:00:00+07:00')
+               on conflict do nothing returning 1""")
+    db.satu("""insert into hrm.catatan_event (event_id, arah, jenis_event, modul_mitra, payload, status_proses)
+               values ('evt_uji_tkt_3', 'MASUK', 'ticket.created', 'CRM',
+                       '{"data": {"ticket_code": "TKT-UJI-3", "type": "INSTALLATION",
+                                  "install_address": {"address": "Jl. Kemang Raya 10", "city_code": "JKT"}}}', 'DIPROSES')
+               on conflict do nothing returning 1""")
+    nov = aktivitas.periode(2026, 11)                 # 21 Okt - 20 Nov 2026 = PAY-2026-11
+    assert (nov["mulai"].isoformat(), nov["akhir"].isoformat()) == ("2026-10-21", "2026-11-20")
+    baris = {r["karyawan_id"]: r for r in aktivitas.ringkasan(nov, date(2026, 11, 24))}
     putri = baris["EMP-0044"]
     assert (putri["ditugaskan"], putri["selesai"], putri["rata_jam"], putri["rata_rating"]) == (2, 1, 4.5, 4.0)
-    usulan = round(0.7 * 80 + 0.3 * 50, 2)          # rating 4/5 = 80, selesai 1 dari 2 = 50
-    assert putri["usulan_kpi"] == usulan and baris["EMP-0047"]["pelanggan"] >= 1
+    skor = round(0.7 * 80 + 0.3 * 50, 2)              # rating 4/5 = 80, selesai 1 dari 2 = 50
+    assert putri["skor_kpi"] == skor and putri["insentif_tiket"] == 25_000 and putri["teknisi"]
+    assert baris["EMP-0047"]["pelanggan"] >= 1 and baris["EMP-0047"]["bonus_referral"] >= 10_000
+    assert baris["EMP-0047"]["sales"] and not baris["EMP-0047"]["teknisi"]
 
     assert masuk(client, "lina").status_code == 303
-    html = client.get("/kinerja?tab=aktivitas&tahun=2026&kuartal=4").text
-    assert "Putri Ayu Handayani" in html and "4,5 jam" in html and "isi=EMP-0044" in html, html[-3000:]
-    assert "Rizky Ananda" in html
-    form = client.get("/kinerja?tab=kinerja&tahun=2026&kuartal=4&isi=EMP-0044").text
-    assert f'value="{usulan}"' in form and "HRM otomatis: tiket 1/2, rating 4.0 (1)" in form
-    profil = client.get("/karyawan/EMP-0044").text
-    assert "oleh Teguh Saputra" in profil
-    assert "Riwayat tiket" in profil and "TKT-UJI-1" in profil and "Rapi dan cepat" in profil and "Dikerjakan" in profil
-    assert "Pelanggan dari kode referral" in client.get("/karyawan/EMP-0047").text
+    html = client.get("/kpi?bulan=2026-11").text
+    assert "Putri Ayu Handayani" in html and "4,5 jam" in html and "Rp25.000" in html, html[-3000:]
+    assert "Rizky Ananda" in html and "PAY-2026-11" in html
+    assert client.get("/kinerja", follow_redirects=False).headers["location"] == "/kpi"
+    profil = client.get("/karyawan/EMP-0044?bulan=2026-11").text
+    assert "Linimasa November 2026" in profil and "oleh Teguh Saputra" in profil
+    assert "TKT-UJI-1" in profil and "Rapi dan cepat" in profil and "masih dikerjakan" in profil
+    assert "Pelanggan dari kode referral" in client.get("/karyawan/EMP-0047?bulan=2026-11").text
+
+    assert masuk(client, "rina").status_code == 303
+    saya = client.get("/kinerja-saya?bulan=2026-11").text
+    assert "Ditugaskan ke Jl. Kemang Raya 10" in saya and "Selesai installation di Jl. Kemang Raya 10" in saya, saya[-3000:]
+    assert "Insentif ke slip PAY-2026-11" in saya
+    assert client.get("/kpi", follow_redirects=False).status_code in (303, 403)  # karyawan biasa tidak melihat KPI semua

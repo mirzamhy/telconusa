@@ -580,3 +580,37 @@ details.lipat summary span{margin-left:auto;font-weight:500;font-size:12px}
 .kontrak dd{margin:0;color:var(--faint);font-family:var(--mono);font-size:11.5px;overflow-wrap:anywhere}
 .koneksi .aksi{margin-top:auto;padding-top:14px}
 @media (max-width:1280px){.g-3:has(.koneksi){grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* KPI bulanan dan linimasa kerja */
+.kotak-auto{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+.angka-kotak.sorot{background:var(--primary-soft);box-shadow:inset 0 0 0 1px var(--primary-line)}
+.angka-kotak.sorot b{color:var(--primary)}
+.periode-nav{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+.periode-t{flex:1;text-align:center;min-width:0}
+.periode-t b{display:block;font-size:15px;font-weight:800;letter-spacing:-.01em}
+.periode-t span{display:block;font-size:12px;color:var(--faint)}
+.periode-nav .ghost.kosong{visibility:hidden;min-width:120px}
+.lini{list-style:none;margin:0;padding:0;display:grid}
+.lini-hari{display:grid;grid-template-columns:52px 1fr;gap:14px;padding:14px 0;border-top:1px solid var(--line)}
+.lini-hari:first-child{border-top:0;padding-top:4px}
+.lini-tgl{text-align:center;padding-top:2px}
+.lini-tgl b{display:block;font-size:20px;font-weight:800;line-height:1;letter-spacing:-.02em}
+.lini-tgl span{display:block;font-size:11.5px;color:var(--faint);font-weight:600;margin-top:3px}
+.lini-hari ul{list-style:none;margin:0;padding:0;display:grid;gap:10px;position:relative}
+.lini-hari ul::before{content:"";position:absolute;left:13px;top:6px;bottom:6px;width:1px;background:var(--line)}
+.lini-e{display:flex;gap:12px;align-items:flex-start;position:relative}
+.lini-ic{width:27px;height:27px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--surface-2);color:var(--muted);box-shadow:0 0 0 3px var(--surface)}
+.lini-ic svg{width:14px;height:14px}
+.lini-ic.ok{background:var(--ok-soft);color:var(--ok)}
+.lini-ic.warn{background:var(--warn-soft);color:var(--warn)}
+.lini-ic.info{background:var(--primary-soft);color:var(--primary)}
+.lini-ic.bad{background:var(--bad-soft);color:var(--bad)}
+.lini-isi{min-width:0;flex:1;padding-top:3px}
+.lini-judul{display:flex;gap:10px;align-items:baseline}
+.lini-judul b{font-size:13.5px;font-weight:700;line-height:1.35;min-width:0;overflow-wrap:anywhere}
+.lini-judul time{margin-left:auto;font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums;flex:none}
+.lini-isi>span{display:block;font-size:12.5px;color:var(--faint);margin-top:1px;overflow-wrap:anywhere}
+.lini-isi code{font-family:var(--mono);font-size:11.5px;color:var(--muted)}
+.lini-e.masuk .lini-judul b,.lini-e.pulang .lini-judul b{font-weight:600;color:var(--muted)}
+.kpi-skor{display:inline-flex;min-width:44px;justify-content:center;padding:2px 8px;border-radius:99px;font-weight:800;font-variant-numeric:tabular-nums}
+.kpi-skor.ok{background:var(--ok-soft);color:var(--ok)}.kpi-skor.warn{background:var(--warn-soft);color:var(--warn)}.kpi-skor.bad{background:var(--bad-soft);color:var(--bad)}
+@media (max-width:640px){.periode-nav .ghost{font-size:0;gap:0;padding:0 10px}.periode-nav .ghost svg{width:16px;height:16px}.periode-nav .ghost.kosong{min-width:38px}.lini-hari{grid-template-columns:40px 1fr;gap:10px}}

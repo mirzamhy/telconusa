@@ -81,7 +81,7 @@ def kunci(peran):
 
 
 def test_menu_karyawan():
-    assert kunci({"KARYAWAN"}) == ["beranda", "absen", "jadwal", "cuti_saya", "slip"]
+    assert kunci({"KARYAWAN"}) == ["beranda", "absen", "jadwal", "cuti_saya", "slip", "kinerja_saya"]
 
 
 def test_menu_dua_peran_digabung():
@@ -156,14 +156,25 @@ def test_kirim_batch_diam_kalau_tidak_ada_webhook_siap():
 
 
 def test_usulan_kpi_teknisi():
-    from modules.kinerja.aktivitas import rentang_kuartal, usulan_kpi
+    from modules.kinerja.aktivitas import usulan_kpi
     assert usulan_kpi(0, 0, None, 0) is None
     assert usulan_kpi(2, 0, None, 0) is None                     # semua tiket masih dikerjakan
     assert usulan_kpi(4, 3, None, 0) == 75.0                     # hanya penyelesaian
     assert usulan_kpi(0, 0, 4.5, 2) == 90.0                      # hanya rating
     assert usulan_kpi(4, 3, 4.5, 2) == round(0.7 * 90 + 0.3 * 75, 2)
-    assert rentang_kuartal(2026, 4)[1].isoformat() == "2027-01-01"
-    assert rentang_kuartal(2026, 1)[0].isoformat() == "2026-01-01"
+    assert usulan_kpi(0, 2, None, 0) == 100.0                    # ditugaskan bulan lalu, selesai bulan ini
+    assert usulan_kpi(1, 3, None, 0) == 100.0                    # penyelesaian tidak lebih dari 100%
+
+
+def test_periode_kpi_sama_dengan_periode_gaji():
+    from datetime import date
+    from modules.kinerja.aktivitas import geser, periode, periode_untuk
+    assert periode_untuk(date(2026, 11, 24))["kode"] == "2026-12"     # lewat tanggal 20 masuk periode berikutnya
+    assert periode_untuk(date(2026, 11, 20))["kode"] == "2026-11"
+    jan = periode(2027, 1)
+    assert (jan["mulai"], jan["akhir"], jan["kode_payroll"]) == (date(2026, 12, 21), date(2027, 1, 20), "PAY-2027-01")
+    assert geser(jan, -1)["kode"] == "2026-12" and geser(periode(2026, 12), 1)["kode"] == "2027-01"
+    assert periode_untuk(date(2026, 11, 24), "2026-13")["kode"] == "2026-12"   # bulan tidak valid diabaikan
 
 
 def test_lama_pengerjaan_dalam_menit_kalau_kurang_dari_sejam():
@@ -182,3 +193,14 @@ def test_insentif_tiket_masuk_slip():
     assert baris["INSENTIF_TIKET"][1] == 75_000 and baris["INSENTIF_TIKET"][2] == 3
     assert baris["BONUS_REFERRAL"][1] == 20_000
     assert "INSENTIF_TIKET" not in {b[0] for b in hitung_karyawan(k, 20, 0, 0, [])}
+
+
+def test_gaji_prorata_karyawan_baru():
+    from modules.payroll.hitung import hitung_karyawan
+    k = {"gaji_pokok": 10_000_000, "tunjangan_jabatan": 1_000_000}
+    baris = {b[0]: b for b in hitung_karyawan(k, 22, 0, 0, [], prorata=(11, 22))}
+    assert baris["GAJI_POKOK"][1] == 5_000_000 and baris["GAJI_POKOK"][5] == "prorata 11/22 hari kerja"
+    assert baris["TUNJ_JABATAN"][1] == 500_000
+    assert baris["JHT_KRY"][4] == 5_500_000          # BPJS dari upah yang dibayar
+    penuh = {b[0]: b for b in hitung_karyawan(k, 22, 0, 0, [], prorata=(22, 22))}
+    assert penuh["GAJI_POKOK"][1] == 10_000_000 and penuh["GAJI_POKOK"][5] is None

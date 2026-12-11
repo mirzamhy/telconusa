@@ -77,16 +77,23 @@ def kali_lembur(jam, jenis_hari):
     return 1.5 * min(jam, 1) + 2 * max(jam - 1, 0)
 
 
-def hitung_karyawan(k, hari_kerja, hadir_tepat, alpa, lembur_rows, bonus_referral=0, tiket_selesai=0):
+def hitung_karyawan(k, hari_kerja, hadir_tepat, alpa, lembur_rows, bonus_referral=0, tiket_selesai=0, prorata=None):
     """Hitung satu karyawan. Mengembalikan daftar (kode_komponen, nominal, kuantitas, tarif, dasar, keterangan).
 
     `bonus_referral` = jumlah pemakaian kode referral karyawan pada periode ini; tiap pemakaian Rp10.000.
     `tiket_selesai` = tiket CRM yang diselesaikan teknisi pada periode ini; tiap tiket Rp25.000.
+    `prorata` = (hari kerja aktif, hari kerja periode) untuk karyawan yang masuk atau keluar di tengah periode:
+    gaji pokok dan tunjangan jabatan dibayar sebanding hari kerjanya.
     """
-    upah = k["gaji_pokok"] + k["tunjangan_jabatan"]
-    baris = [("GAJI_POKOK", k["gaji_pokok"], None, None, None, None)]
-    if k["tunjangan_jabatan"]:
-        baris.append(("TUNJ_JABATAN", k["tunjangan_jabatan"], None, None, None, None))
+    pokok, tunjangan, ket = k["gaji_pokok"], k["tunjangan_jabatan"], None
+    if prorata and prorata[1] and prorata[0] < prorata[1]:
+        aktif, total = prorata
+        pokok, tunjangan = _bulat(pokok * aktif / total), _bulat(tunjangan * aktif / total)
+        ket = f"prorata {aktif}/{total} hari kerja"
+    upah = pokok + tunjangan
+    baris = [("GAJI_POKOK", pokok, None, None, k["gaji_pokok"] if ket else None, ket)]
+    if tunjangan:
+        baris.append(("TUNJ_JABATAN", tunjangan, None, None, k["tunjangan_jabatan"] if ket else None, ket))
     if hadir_tepat:
         baris.append(("TRANSPORT_MAKAN", TRANSPORT_HARIAN * hadir_tepat, hadir_tepat, TRANSPORT_HARIAN, None,
                       f"{hadir_tepat} hari hadir tepat waktu"))
@@ -148,7 +155,8 @@ def hitung_periode(periode_id, penghitung_id):
         komponen = {r["kode_komponen"]: r for r in conn.execute("select * from hrm.komponen_gaji").fetchall()}
         mulai, akhir = per["periode_mulai"], per["periode_akhir"]
         orang = conn.execute("""
-            select k.karyawan_id, k.gaji_pokok, k.status_ptkp, j.departemen_id, j.tunjangan_jabatan
+            select k.karyawan_id, k.gaji_pokok, k.status_ptkp, j.departemen_id, j.tunjangan_jabatan,
+                   k.tgl_masuk, k.tgl_keluar
               from hrm.karyawan k join hrm.jabatan j using (jabatan_id)
              where k.status_kerja in ('AKTIF', 'PROBATION', 'ONBOARDING') and k.tgl_masuk <= %s
                and (k.tgl_keluar is null or k.tgl_keluar >= %s)
@@ -194,7 +202,10 @@ def hitung_periode(periode_id, penghitung_id):
                                      where karyawan_id = %s and status = 'SELESAI'
                                        and (selesai_pada at time zone 'Asia/Jakarta')::date between %s and %s""",
                                  (kid, mulai, akhir)).fetchone()["n"]
-            baris = hitung_karyawan(k, hari_kerja, ab["tepat"], ab["alpa"], lembur, referral, tiket)
+            # Masuk atau keluar di tengah periode: gaji dibayar sebanding hari kerja kalender yang dijalani.
+            aktif_dari, aktif_sampai = max(mulai, k["tgl_masuk"]), min(akhir, k["tgl_keluar"] or akhir)
+            prorata = (hari_kerja_kalender(aktif_dari, aktif_sampai), kalender)
+            baris = hitung_karyawan(k, hari_kerja, ab["tepat"], ab["alpa"], lembur, referral, tiket, prorata)
             baris.append(_pph(baris, komponen, k["status_ptkp"], finance))
             for kode, nominal, qty, tarif, dasar, ket in baris:
                 conn.execute("""insert into hrm.detail_payroll (payroll_karyawan_id, komponen_id, nominal, kuantitas, tarif,

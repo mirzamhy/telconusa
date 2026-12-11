@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from core.errors import GagalPutus
 from modules.beranda import services as beranda_services
 from modules.kinerja import aktivitas
+from modules.kinerja.router import TARIF, periode_halaman
 from web.akses import butuh_menu, cek_csrf
 from web.tampilan import alihkan, hari_ini, render
 
@@ -60,21 +61,16 @@ def simpan_baru(request: Request, nama: str = Form(""), nik: str = Form(""), jab
 
 
 @router.get("/karyawan/{karyawan_id}")
-def detail(request: Request, karyawan_id: str, p=Depends(butuh_menu("karyawan"))):
-    hari = hari_ini(request)
+def detail(request: Request, karyawan_id: str, bulan: str = "", p=Depends(butuh_menu("karyawan"))):
+    hari, periode, nav = periode_halaman(request, bulan)
     d = services.profil(karyawan_id, hari)
     if not d:
         raise HTTPException(404)
     d["kar"] = d.pop("k")  # "k" sudah dipakai dasar.html untuk makro
-    tahun, kuartal = hari.year, (hari.month - 1) // 3 + 1
-    kinerja = {
-        "tahun": tahun, "kuartal": kuartal,
-        "kuartal_ini": next(iter(aktivitas.ringkasan(tahun, kuartal, karyawan_id)), None),
-        "tiket": aktivitas.riwayat_tiket(karyawan_id),
-        "rating_lepas": aktivitas.rating_tanpa_tiket(karyawan_id),
-        "referral": aktivitas.pelanggan_referral(karyawan_id),
-        "penilaian": aktivitas.riwayat_penilaian(karyawan_id),
-    }
+    kinerja = {"p": periode, "nav": nav, "tarif": TARIF,
+               "r": aktivitas.satu(periode, hari, karyawan_id),
+               "lini": aktivitas.linimasa(periode, karyawan_id),
+               "referral": aktivitas.pelanggan_referral(karyawan_id)}
     return render(request, "karyawan_detail.html", aktif="karyawan", hari=hari, judul=d["kar"]["nama_lengkap"],
                   kinerja=kinerja, **d, **services.pilihan_form())
 

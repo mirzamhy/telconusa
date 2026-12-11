@@ -29,6 +29,7 @@ from core.errors import ApiError
 from core.sesi import cek_password
 from core.waktu import WIB
 from integrasi_api import telconusa_peta as peta
+from modules.kinerja import aktivitas
 
 router = APIRouter(tags=["TelcoNusa (monorepo)"])
 bearer = HTTPBearer(auto_error=False)
@@ -125,8 +126,6 @@ def karyawan_tersedia(role, city_code, hari):
                  where js.karyawan_id = k.karyawan_id and js.tanggal = %(hari)s limit 1) as shift_kode,
                (select count(*) from hrm.tugas_tiket t
                  where t.karyawan_id = k.karyawan_id and t.status = 'DITUGASKAN') as tiket_buka,
-               (select p.nilai_kpi from hrm.penilaian_kinerja p
-                 where p.karyawan_id = k.karyawan_id order by p.tahun desc, p.kuartal desc limit 1) as kpi,
                (select avg(r.skor) from hrm.rating_teknisi r where r.karyawan_id = k.karyawan_id) as rating
           from hrm.karyawan k
           join hrm.jabatan j using (jabatan_id)
@@ -137,13 +136,14 @@ def karyawan_tersedia(role, city_code, hari):
                             where c.karyawan_id = k.karyawan_id and c.status_pengajuan = 'DISETUJUI'
                               and %(hari)s between c.tgl_mulai and c.tgl_akhir)
          order by k.karyawan_id""", {"hari": hari, "jabatan": jabatan})
+    skor_bulan = aktivitas.skor_kpi(hari)   # KPI periode gaji berjalan, sama dengan halaman KPI karyawan
     hasil = []
     for r in rows:
         kota = peta.kota(r["kota"])
         if city_code and kota != city_code.upper():
             continue
-        if r["kpi"] is not None:
-            kpi = float(r["kpi"])
+        if r["karyawan_id"] in skor_bulan:
+            kpi = float(skor_bulan[r["karyawan_id"]])
         elif r["rating"] is not None:
             kpi = round(float(r["rating"]) * 20, 1)   # rating 1-5 -> skala 100
         else:

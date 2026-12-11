@@ -91,7 +91,7 @@
       {% for d in disiplin %}
         <div class="row"><span class="tile">{{ ikon('alert') }}</span><div class="t"><b>{{ d.jenis_sanksi|replace('_', ' ')|capitalize }}</b><span>{{ tgl(d.tgl_mulai) }} · {{ d.alasan }}</span></div>{{ ui.pil('warn' if d.status_sanksi == 'AKTIF' else '', d.status_sanksi|capitalize) }}</div>
       {% endfor %}</div>
-      {% if not sertifikat and not disiplin %}{{ ui.kosong('Tidak ada catatan', 'Sertifikat dan sanksi diatur di Kinerja & sertifikat.', 'badge', 'netral') }}{% endif %}
+      {% if not sertifikat and not disiplin %}{{ ui.kosong('Tidak ada catatan', 'Sertifikat dan sanksi diatur di Sertifikat & disiplin.', 'badge', 'netral') }}{% endif %}
     </section>
 
     <section class="card"><div class="card-h"><h2>Event ke modul lain</h2></div>
@@ -104,67 +104,27 @@
   </div>
 </div>
 
-{% set ki = kinerja.kuartal_ini %}
-{% set teknisi = kar.kelompok_kerja == 'TEKNISI' or kinerja.tiket or kinerja.rating_lepas %}
-{% set punya_referral = kinerja.referral or kar.jabatan in ('Sales Executive', 'Sales Manager') %}
-<section class="card mt" aria-labelledby="h-kinerja">
-  <div class="card-h"><h2 id="h-kinerja">Kinerja Q{{ kinerja.kuartal }} {{ kinerja.tahun }}</h2><span class="sp"></span>
-    <a class="link" href="/kinerja?tab=aktivitas&tahun={{ kinerja.tahun }}&kuartal={{ kinerja.kuartal }}">Semua karyawan{{ ikon('chev') }}</a></div>
-  <div class="grid k4" style="gap:12px">
-    {% if teknisi %}
-    <div class="angka-kotak"><span>Tiket selesai</span><b>{{ (ki.selesai ~ ' / ' ~ ki.ditugaskan) if ki and ki.ditugaskan else '–' }}</b><small>{{ (ki.persen_selesai ~ '% dari yang ditugaskan') if ki and ki.ditugaskan else 'belum ada tiket kuartal ini' }}</small></div>
-    <div class="angka-kotak"><span>Rata-rata lama pengerjaan</span><b>{{ ki.rata_lama if ki else '–' }}</b><small>dari ditugaskan sampai selesai</small></div>
-    <div class="angka-kotak"><span>Rating pelanggan</span><b>{{ (angka(ki.rata_rating) ~ ' / 5') if ki and ki.jumlah_rating else '–' }}</b><small>{{ (ki.jumlah_rating ~ ' rating') if ki and ki.jumlah_rating else 'belum ada rating' }}</small></div>
-    {% endif %}
-    {% if punya_referral %}
-    <div class="angka-kotak"><span>Pelanggan referral</span><b>{{ ki.pelanggan if ki else 0 }}</b><small>memakai kode referral kuartal ini</small></div>
-    {% endif %}
-    <div class="angka-kotak"><span>{{ 'Usulan KPI' if ki and ki.usulan_kpi is not none else 'Nilai KPI' }}</span>
-      <b>{{ angka(ki.usulan_kpi) if ki and ki.usulan_kpi is not none else (angka(kinerja.penilaian[0].nilai_kpi) if kinerja.penilaian else '–') }}</b>
-      <small>{% if ki and ki.usulan_kpi is not none %}<a class="link" href="/kinerja?tab=kinerja&tahun={{ kinerja.tahun }}&kuartal={{ kinerja.kuartal }}&isi={{ kar.karyawan_id }}">Pakai di penilaian{{ ikon('chev') }}</a>{% elif kinerja.penilaian %}penilaian Q{{ kinerja.penilaian[0].kuartal }} {{ kinerja.penilaian[0].tahun }}{% else %}diisi HR di penilaian kuartalan{% endif %}</small></div>
-  </div>
+{% import "_kinerja.html" as kin %}
+{% set kr = kinerja.r %}
+<section class="card mt" id="kinerja" aria-labelledby="h-kinerja">
+  <div class="card-h"><h2 id="h-kinerja">Kinerja dan linimasa kerja</h2><span class="sp"></span>
+    <a class="link" href="/kpi?bulan={{ kinerja.p.kode }}">KPI semua karyawan{{ ikon('chev') }}</a></div>
+  {{ kin.nav_periode(kinerja.p, kinerja.nav, '/karyawan/' ~ kar.karyawan_id ~ '?') }}
+  {{ kin.angka_bulan(kr, kinerja.tarif, kinerja.p) }}
 </section>
 
-<div class="grid g-21 rata-atas mt">
-  <div class="grid">
-    {% if teknisi %}
-    <section class="card"><div class="card-h"><h2>Riwayat tiket</h2><span class="sp"></span><span class="faint kecil">dari event CRM</span></div>
-      {% if kinerja.tiket or kinerja.rating_lepas %}<div class="tbl-wrap"><table class="tbl">
-        <thead><tr><th>Tiket</th><th>Ditugaskan</th><th>Selesai</th><th class="r">Lama</th><th>Rating pelanggan</th></tr></thead>
-        <tbody>{% for t in kinerja.tiket %}
-          <tr><td class="code">{{ t.ticket_code }}<div class="faint kecil">{{ (t.jenis_tiket or 'tiket')|replace('_', ' ')|lower }}{% if t.city_code %} · {{ t.city_code }}{% endif %}</div></td>
-            <td>{% if t.ditugaskan_pada %}{{ tgl(t.ditugaskan_pada) }} {{ jam(t.ditugaskan_pada) }}{% if t.ditugaskan_oleh %}<div class="faint kecil">oleh {{ t.ditugaskan_oleh }}</div>{% endif %}{% else %}<span class="faint">–</span>{% endif %}</td>
-            <td>{% if t.status == 'SELESAI' %}{{ tgl(t.selesai_pada) }} {{ jam(t.selesai_pada) }}{% else %}{{ ui.pil('warn', 'Dikerjakan') }}{% endif %}</td>
-            <td class="r">{{ t.lama }}</td>
-            <td>{% if t.skor %}<b>{{ '★' * t.skor }}</b><span class="faint">{{ '★' * (5 - t.skor) }}</span> {{ t.skor }}/5{% if t.komentar %}<div class="faint kecil wrap">“{{ t.komentar }}”</div>{% endif %}{% else %}<span class="faint">belum dinilai</span>{% endif %}</td></tr>
-        {% endfor %}
-        {% for r in kinerja.rating_lepas %}
-          <tr><td class="code">{{ r.ticket_code }}<div class="faint kecil">tiket belum tercatat di HRM</div></td><td><span class="faint">–</span></td><td><span class="faint">–</span></td><td class="r">–</td>
-            <td><b>{{ '★' * r.skor }}</b><span class="faint">{{ '★' * (5 - r.skor) }}</span> {{ r.skor }}/5{% if r.komentar %}<div class="faint kecil wrap">“{{ r.komentar }}”</div>{% endif %}</td></tr>
-        {% endfor %}</tbody></table></div>
-      {% else %}{{ ui.kosong('Belum ada tiket', 'Tiket muncul setelah CRM mengirim ticket.assigned untuk karyawan ini.', 'badge', 'netral') }}{% endif %}
-    </section>
-    {% endif %}
-    {% if punya_referral %}
-    <section class="card"><div class="card-h"><h2>Pelanggan dari kode referral</h2><span class="sp"></span><span class="faint kecil">dari event referral.used</span></div>
-      {% if kinerja.referral %}<div class="tbl-wrap"><table class="tbl">
-        <thead><tr><th>Pelanggan</th><th>Order</th><th>Paket</th><th>Tanggal</th></tr></thead>
-        <tbody>{% for r in kinerja.referral %}
-          <tr><td class="code">{{ r.customer_code or '–' }}</td><td class="code">{{ r.order_no or '–' }}<div class="faint kecil">{{ r.subscription_code or '' }}</div></td>
-            <td>{{ r.sku or '–' }}</td><td>{{ tgl(r.dipakai_pada) }} {{ r.dipakai_pada.year }}</td></tr>
-        {% endfor %}</tbody></table></div>
-      {% else %}{{ ui.kosong('Belum ada pelanggan', 'Pelanggan yang memesan dengan kode referral karyawan ini muncul di sini.', 'users', 'netral') }}{% endif %}
-    </section>
-    {% endif %}
-  </div>
-
-  <section class="card"><div class="card-h"><h2>Penilaian kuartalan</h2></div>
-    {% if kinerja.penilaian %}<div class="list">{% for p in kinerja.penilaian %}
-      <div class="row"><span class="tile">{{ ikon('badge') }}</span>
-        <div class="t"><b>Q{{ p.kuartal }} {{ p.tahun }} · skor {{ angka(p.skor_akhir) }}</b><span>KPI {{ angka(p.nilai_kpi) }} · perilaku {{ angka(p.nilai_perilaku) }} · kehadiran {{ angka(p.nilai_kehadiran) }} · oleh {{ p.penilai }}</span></div>
-        {{ ui.pil('ok' if p.skor_akhir >= 80 else ('warn' if p.skor_akhir >= 60 else 'bad'), p.sumber_kpi|capitalize if p.sumber_kpi == 'INTERNAL' else p.sumber_kpi) }}</div>
-    {% endfor %}</div>
-    {% else %}{{ ui.kosong('Belum pernah dinilai', 'Penilaian diisi HR di Kinerja & sertifikat.', 'badge', 'netral') }}{% endif %}
+<div class="grid {{ 'g-21' if kr and kr.sales else '' }} rata-atas mt">
+  <section class="card" aria-labelledby="h-lini"><div class="card-h"><h2 id="h-lini">Linimasa {{ kinerja.p.label }}</h2><span class="sp"></span><span class="faint kecil">absen, tiket CRM, rating, referral</span></div>
+    {{ kin.linimasa(kinerja.lini, 'Absen, tiket yang ditugaskan CRM, rating pelanggan, dan pemakaian kode referral karyawan ini muncul di sini.') }}
   </section>
+  {% if kr and kr.sales %}
+  <section class="card"><div class="card-h"><h2>Pelanggan dari kode referral</h2><span class="sp"></span><span class="faint kecil">semua periode</span></div>
+    {% if kinerja.referral %}<div class="list">{% for r in kinerja.referral %}
+      <div class="row"><span class="tile">{{ ikon('link') }}</span>
+        <div class="t"><b>{{ r.customer_code or 'Pelanggan baru' }} · {{ r.sku or 'paket' }}</b><span>{{ r.order_no or '–' }} · {{ tgl(r.dipakai_pada) }} {{ r.dipakai_pada.year }}</span></div></div>
+    {% endfor %}</div>
+    {% else %}{{ ui.kosong('Belum ada pelanggan', 'Pelanggan yang memesan dengan kode referral karyawan ini muncul di sini.', 'users', 'netral') }}{% endif %}
+  </section>
+  {% endif %}
 </div>
 {% endblock %}

@@ -1,0 +1,17 @@
+{% extends "dasar.html" %}
+{% import "_komponen.html" as k %}
+{% import "_kinerja.html" as kin %}
+{% block sub %}Kapan dan di mana kamu bekerja, nilai dari pelanggan, dan insentif yang masuk slip gaji{% endblock %}
+{% block isi %}
+<section class="card">
+  {{ kin.nav_periode(p, navp, dasar_url) }}
+  {{ kin.angka_bulan(r, tarif, p) }}
+</section>
+
+<section class="card mt" aria-labelledby="h-lini">
+  <div class="card-h"><h2 id="h-lini">Linimasa kerja</h2><span class="sp"></span><span class="faint kecil">terbaru di atas</span></div>
+  {{ kin.linimasa(lini, 'Absen, tiket yang ditugaskan CRM, rating pelanggan, dan pemakaian kode referral muncul di sini.') }}
+</section>
+
+<div class="faint kecil mt-s">Periode KPI sama dengan periode gaji: tanggal 21 bulan lalu sampai tanggal 20. Tiket dihitung pada tanggal selesai dan dibayar Rp{{ angka(tarif.tiket) }} per tiket; pelanggan yang memakai kode referral kamu dibayar Rp{{ angka(tarif.referral) }} per order. Insentif masuk slip {{ p.kode_payroll }} setelah payroll disetujui dan dibayar.</div>
+{% endblock %}
