@@ -1558,6 +1558,8 @@ async def submit_technician_rating(
     wo = db.query(WorkOrder).filter_by(id=body.work_order_id).first()
     if not wo:
         raise HTTPException(status_code=404, detail="Work order tidak ditemukan")
+    if not wo.technician_employee_id:
+        raise HTTPException(status_code=409, detail="Work order belum memiliki teknisi")
     existing = db.query(TechnicianRating).filter_by(work_order_id=wo.id).first()
     if existing:
         existing.rating_score = body.rating_score
@@ -1569,19 +1571,26 @@ async def submit_technician_rating(
         rating = TechnicianRating(
             work_order_id=wo.id,
             customer_id=order.customer_id,
-            technician_employee_id=wo.technician_employee_id or "EMP-0042",
+            technician_employee_id=wo.technician_employee_id,
             rating_score=body.rating_score,
             rating_comment=body.rating_comment,
         )
         db.add(rating)
         db.commit()
 
-    await publish_event("technician.rated", "crm", wo.work_order_code, {
+    # Kontrak technician.rated memakai ticket_code dan rated_at; work_order_code ikut sebagai rujukan lama.
+    ticket = _ticket_for_order(db, wo.order_id)
+    payload = {
         "work_order_code": wo.work_order_code,
         "technician_employee_id": rating.technician_employee_id,
         "rating_score": body.rating_score,
-        "rating_comment": body.rating_comment,
-    })
+        "rated_at": now_wib_iso(),
+    }
+    if ticket:
+        payload["ticket_code"] = ticket.ticket_code
+    if body.rating_comment:
+        payload["rating_comment"] = body.rating_comment
+    await publish_event("technician.rated", "crm", payload.get("ticket_code", wo.work_order_code), payload)
     return {"status": "recorded", "rating_score": body.rating_score}
 
 
