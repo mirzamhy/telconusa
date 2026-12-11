@@ -39,6 +39,11 @@ create table if not exists hrm.tugas_tiket (
   selesai_pada timestamptz null
 );
 create index if not exists idx_tugas_tiket_aktif on hrm.tugas_tiket (karyawan_id) where status = 'DITUGASKAN';
+-- CRM memakai dua kode untuk satu pekerjaan: ticket (TKT-...) dan work order (WO-...).
+-- Pasangannya datang di workorder.assigned; technician.rated hanya membawa work_order_code.
+alter table hrm.tugas_tiket add column if not exists work_order_code text null;
+create unique index if not exists uq_tugas_tiket_work_order on hrm.tugas_tiket (work_order_code)
+  where work_order_code is not null;
 
 create table if not exists hrm.rating_teknisi (
   ticket_code text primary key,
