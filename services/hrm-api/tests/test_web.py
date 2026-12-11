@@ -9,6 +9,7 @@ from core import db
 from main import create_app
 from modules.akun import services as akun
 from modules.auth import services as auth
+from modules.kinerja import aktivitas
 from web import menu
 
 PW = "demo-rahasia-123"
@@ -208,3 +209,37 @@ def test_tes_koneksi_alamat_tidak_404(client):
     masuk(client, "sari")
     r = client.post("/koneksi/alamat/uji", data={"csrf": csrf(client, "/koneksi")}, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"].startswith("/koneksi")
+
+
+def test_aktivitas_dan_kpi_dari_event_crm(client):
+    """Tiket, rating, dan referral dari event CRM tampil di Kinerja dan profil, dengan usulan KPI."""
+    db.satu("""insert into hrm.tugas_tiket (ticket_code, karyawan_id, status, jenis_tiket, city_code, ditugaskan_oleh,
+                                           ditugaskan_pada, selesai_pada)
+               values ('TKT-UJI-1', 'EMP-0044', 'SELESAI', 'INSTALLATION', 'JKT', 'EMP-0007',
+                       '2026-11-10T09:00:00+07:00', '2026-11-10T13:30:00+07:00'),
+                      ('TKT-UJI-2', 'EMP-0044', 'DITUGASKAN', null, 'JKT', 'EMP-0007',
+                       '2026-11-20T09:00:00+07:00', null)
+               on conflict do nothing returning 1""")
+    db.satu("""insert into hrm.rating_teknisi (ticket_code, karyawan_id, skor, komentar, dinilai_pada)
+               values ('TKT-UJI-1', 'EMP-0044', 4, 'Rapi dan cepat', '2026-11-11T10:00:00+07:00')
+               on conflict do nothing returning 1""")
+    db.satu("""insert into hrm.pemakaian_referral (event_id, kode, karyawan_id, order_no, customer_code, sku, dipakai_pada)
+               values ('evt_uji_ref_1', 'REF-EMP0047', 'EMP-0047', 'ORD-UJI-1', 'CUS-UJI-1', 'FIBER-50',
+                       '2026-11-12T10:00:00+07:00')
+               on conflict do nothing returning 1""")
+    baris = {r["karyawan_id"]: r for r in aktivitas.ringkasan(2026, 4)}
+    putri = baris["EMP-0044"]
+    assert (putri["ditugaskan"], putri["selesai"], putri["rata_jam"], putri["rata_rating"]) == (2, 1, 4.5, 4.0)
+    usulan = round(0.7 * 80 + 0.3 * 50, 2)          # rating 4/5 = 80, selesai 1 dari 2 = 50
+    assert putri["usulan_kpi"] == usulan and baris["EMP-0047"]["pelanggan"] >= 1
+
+    assert masuk(client, "lina").status_code == 303
+    html = client.get("/kinerja?tab=aktivitas&tahun=2026&kuartal=4").text
+    assert "Putri Ayu Handayani" in html and "4,5 jam" in html and "isi=EMP-0044" in html, html[-3000:]
+    assert "Rizky Ananda" in html
+    form = client.get("/kinerja?tab=kinerja&tahun=2026&kuartal=4&isi=EMP-0044").text
+    assert f'value="{usulan}"' in form and "HRM otomatis: tiket 1/2, rating 4.0 (1)" in form
+    profil = client.get("/karyawan/EMP-0044").text
+    assert "oleh Teguh Saputra" in profil
+    assert "Riwayat tiket" in profil and "TKT-UJI-1" in profil and "Rapi dan cepat" in profil and "Dikerjakan" in profil
+    assert "Pelanggan dari kode referral" in client.get("/karyawan/EMP-0047").text

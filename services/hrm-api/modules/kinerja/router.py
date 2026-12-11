@@ -10,7 +10,7 @@ from modules.integrasi.klien import ambil_kpi
 from web.akses import butuh_menu, cek_csrf
 from web.tampilan import alihkan, hari_ini, render
 
-from . import services
+from . import aktivitas, services
 
 router = APIRouter(include_in_schema=False)
 
@@ -25,14 +25,22 @@ def _jalankan(tujuan, fungsi, *args):
 # ---------- Kinerja, sertifikat, disiplin ----------
 
 @router.get("/kinerja")
-def kinerja(request: Request, tahun: int = 0, kuartal: int = 0, tab: str = "kinerja", u=Depends(butuh_menu("kinerja"))):
+def kinerja(request: Request, tahun: int = 0, kuartal: int = 0, tab: str = "kinerja", isi: str = "",
+            u=Depends(butuh_menu("kinerja"))):
     hari = hari_ini(request)
     tahun = tahun or hari.year
     kuartal = kuartal if 1 <= kuartal <= 4 else (hari.month - 1) // 3 + 1
-    return render(request, "hr/kinerja.html", aktif="kinerja", hari=hari, tahun=tahun, kuartal=kuartal,
-                  bagian=tab if tab in ("kinerja", "sertifikat", "disiplin") else "kinerja",
+    bagian = tab if tab in ("kinerja", "aktivitas", "sertifikat", "disiplin") else "kinerja"
+    # ?isi=EMP-xxxx mengisi formulir penilaian dengan usulan KPI dari aktivitas karyawan itu.
+    usulan = next(iter(aktivitas.ringkasan(tahun, kuartal, isi)), None) if isi and bagian == "kinerja" else None
+    if usulan and usulan["usulan_kpi"] is not None:
+        usulan["referensi"] = aktivitas.referensi_usulan(usulan)
+    else:
+        usulan = None
+    return render(request, "hr/kinerja.html", aktif="kinerja", hari=hari, tahun=tahun, kuartal=kuartal, bagian=bagian,
                   penilaian=services.penilaian(tahun, kuartal), sertifikat=services.sertifikat_semua(hari),
-                  disiplin=services.disiplin_semua(), semua=absensi_services.karyawan_aktif())
+                  disiplin=services.disiplin_semua(), semua=absensi_services.karyawan_aktif(),
+                  aktivitas=aktivitas.ringkasan(tahun, kuartal) if bagian == "aktivitas" else [], usulan=usulan)
 
 
 @router.post("/kinerja/penilaian")

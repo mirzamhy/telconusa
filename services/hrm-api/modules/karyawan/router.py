@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 
 from core.errors import GagalPutus
 from modules.beranda import services as beranda_services
+from modules.kinerja import aktivitas
 from web.akses import butuh_menu, cek_csrf
 from web.tampilan import alihkan, hari_ini, render
 
@@ -63,8 +64,17 @@ def detail(request: Request, karyawan_id: str, p=Depends(butuh_menu("karyawan"))
     if not d:
         raise HTTPException(404)
     d["kar"] = d.pop("k")  # "k" sudah dipakai dasar.html untuk makro
+    tahun, kuartal = hari.year, (hari.month - 1) // 3 + 1
+    kinerja = {
+        "tahun": tahun, "kuartal": kuartal,
+        "kuartal_ini": next(iter(aktivitas.ringkasan(tahun, kuartal, karyawan_id)), None),
+        "tiket": aktivitas.riwayat_tiket(karyawan_id),
+        "rating_lepas": aktivitas.rating_tanpa_tiket(karyawan_id),
+        "referral": aktivitas.pelanggan_referral(karyawan_id),
+        "penilaian": aktivitas.riwayat_penilaian(karyawan_id),
+    }
     return render(request, "karyawan_detail.html", aktif="karyawan", hari=hari, judul=d["kar"]["nama_lengkap"],
-                  **d, **services.pilihan_form())
+                  kinerja=kinerja, **d, **services.pilihan_form())
 
 
 def _jalankan(karyawan_id, fungsi, *args):
