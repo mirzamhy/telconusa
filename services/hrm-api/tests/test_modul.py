@@ -264,7 +264,13 @@ def test_tambah_karyawan_langsung(client):
     kk = db.satu("select * from hrm.kontrak_kerja where karyawan_id = %s", (kid,))
     assert kk["jenis_kontrak"] == "PROBATION" and (kk["tgl_akhir"] - kk["tgl_mulai"]).days == 89
     assert db.satu("""select 1 from hrm.catatan_event where jenis_event = 'employee.hired' and referensi_id = %s""", (kid,))
-    assert client.get(f"/karyawan/{kid}").status_code == 200
+    halaman = client.get(f"/karyawan/{kid}")
+    assert halaman.status_code == 200 and "Akun dibuat: login dengan email budi.lama@telkonusa.test" in halaman.text
+    # akun login langsung dibuat, username dari email, peran sesuai jabatan (Direktur Utama -> ATASAN)
+    akun = db.satu("""select p.username, array_agg(r.nama_peran order by r.nama_peran) as peran
+                         from hrm.pengguna p join hrm.pengguna_peran using (pengguna_id) join hrm.peran r using (peran_id)
+                        where p.karyawan_id = %s group by p.username""", (kid,))
+    assert akun == {"username": "budi.lama", "peran": ["ATASAN", "KARYAWAN"]}
 
     # email dobel dan PKWT tanpa tanggal akhir ditolak dengan pesan, isian tetap ada
     r = _form(client, "/karyawan/baru", nama="Budi Dua", jabatan_id=jab, email="budi.lama@telkonusa.test",
@@ -278,9 +284,13 @@ def test_tambah_karyawan_langsung(client):
 def test_tambah_karyawan_onboarding_dan_hak_akses(client):
     masuk(client, "lina")
     jab = db.satu("select jabatan_id from hrm.jabatan order by jabatan_id limit 1")["jabatan_id"]
-    r = _form(client, "/karyawan/baru", nama="Citra Baru", jabatan_id=jab, tgl_masuk="2026-12-01",
+    sales = db.satu("select jabatan_id from hrm.jabatan where nama_jabatan = 'Sales Executive'")["jabatan_id"]
+    r = _form(client, "/karyawan/baru", nama="Citra Baru", jabatan_id=sales, tgl_masuk="2026-12-01",
               jenis_kontrak="PKWTT", gaji=6000000, ptkp="TK/0", onboarding="1")
     kid = r.headers["location"].rsplit("/", 1)[1]
+    # staf sales langsung punya kode referral dan akun (tanpa email: username dari nama depan)
+    assert db.satu("select kode from hrm.kode_referral where karyawan_id = %s", (kid,))["kode"] == "REF-" + kid.replace("-", "")
+    assert db.satu("select username from hrm.pengguna where karyawan_id = %s", (kid,))["username"].startswith("citra")
     assert db.satu("select status_kerja from hrm.karyawan where karyawan_id = %s", (kid,))["status_kerja"] == "ONBOARDING"
     assert db.satu("select 1 from hrm.onboarding where karyawan_id = %s", (kid,))
     masuk(client, "rina")

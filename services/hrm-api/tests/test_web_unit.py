@@ -173,3 +173,12 @@ def test_lama_pengerjaan_dalam_menit_kalau_kurang_dari_sejam():
     assert lama_teks(0.0193) == "1 menit"
     assert lama_teks(0.5) == "30 menit"
     assert lama_teks(4.5) == "4,5 jam"
+
+
+def test_insentif_tiket_masuk_slip():
+    from modules.payroll.hitung import hitung_karyawan
+    k = {"gaji_pokok": 5_000_000, "tunjangan_jabatan": 0}
+    baris = {b[0]: b for b in hitung_karyawan(k, 20, 0, 0, [], bonus_referral=2, tiket_selesai=3)}
+    assert baris["INSENTIF_TIKET"][1] == 75_000 and baris["INSENTIF_TIKET"][2] == 3
+    assert baris["BONUS_REFERRAL"][1] == 20_000
+    assert "INSENTIF_TIKET" not in {b[0] for b in hitung_karyawan(k, 20, 0, 0, [])}

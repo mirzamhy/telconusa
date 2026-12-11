@@ -70,6 +70,7 @@ insert into hrm.komponen_gaji (kode_komponen, nama_komponen, jenis_komponen, tet
   ('KOMISI',          'Komisi penjualan',              'PENDAPATAN',       false, 'FINANCE',     true,  50),
   ('BONUS',           'Bonus kinerja',                 'PENDAPATAN',       false, 'KINERJA',     true,  60),
   ('BONUS_REFERRAL',  'Bonus referral',                'PENDAPATAN',       false, 'KINERJA',     true,  65),
+  ('INSENTIF_TIKET',  'Insentif tiket selesai',        'PENDAPATAN',       false, 'KINERJA',     true,  66),
   ('THR',             'Tunjangan hari raya',           'PENDAPATAN',       false, 'KALENDER',    true,  70),
   ('BPJS_KES_KRY',    'BPJS Kesehatan (karyawan 1%)',  'POTONGAN',         true,  'PERHITUNGAN', false, 110),
   ('JHT_KRY',         'JHT (karyawan 2%)',             'POTONGAN',         true,  'PERHITUNGAN', false, 120),

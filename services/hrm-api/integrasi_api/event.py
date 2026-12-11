@@ -15,7 +15,10 @@ router = APIRouter(tags=["Event"])
 
 
 def proses_payroll_paid(conn, data, event_id):
-    """Finance selesai mentransfer gaji. HRM mencatat hasil per karyawan."""
+    """Finance selesai mentransfer gaji. HRM mencatat hasil per karyawan.
+
+    Tanpa `payments`, seluruh karyawan di periode dicatat dibayar dengan `payment_ref` dan `paid_at` yang sama.
+    """
     kode = data.get("payroll_run_id")
     periode = conn.execute("select * from hrm.periode_payroll where kode_periode = %s for update",
                            (kode,)).fetchone()
@@ -26,7 +29,14 @@ def proses_payroll_paid(conn, data, event_id):
         raise ApiError(409, "PAYROLL_NOT_APPROVED",
                        f"Payroll {kode} masih {periode['status_periode']}, belum bisa dibayar")
 
-    for bayar in data.get("payments", []):
+    payments = data.get("payments")
+    if payments is None:
+        # Finance membayar satu periode sekaligus: semua karyawan di periode dianggap dibayar dengan referensi yang sama.
+        payments = [{"employee_id": r["karyawan_id"], "status": "PAID", "payment_ref": data.get("payment_ref"),
+                     "paid_at": data.get("paid_at")}
+                    for r in conn.execute("select karyawan_id from hrm.payroll_karyawan where periode_payroll_id = %s",
+                                          (periode["periode_payroll_id"],)).fetchall()]
+    for bayar in payments:
         status = {"PAID": "BERHASIL", "FAILED": "GAGAL"}.get(bayar.get("status"))
         if not status:
             raise ApiError(422, "VALIDATION_FAILED", "status pembayaran harus PAID atau FAILED")

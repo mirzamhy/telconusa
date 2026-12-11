@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from core.errors import ApiError, GagalPutus
 from modules.integrasi.klien import cek_anggaran
 from modules.karyawan import services as karyawan_services
+from modules.karyawan.akses import pesan_akses
 from web.akses import butuh_menu, cek_csrf
 from web.tampilan import alihkan, hari_ini, render
 
@@ -76,10 +77,12 @@ def terima(request: Request, pid: int, tgl_masuk: date = Form(...), gaji: int = 
     except requests.RequestException as e:
         catatan = f" Cek anggaran ke Finance belum bisa dilakukan ({getattr(e, 'message', e.__class__.__name__)}), mohon konfirmasi manual."
     try:
-        kid = services.terima_pelamar(pid, tgl_masuk, gaji, area_id, atasan_id, ptkp, u.karyawan_id)
+        kid, akses, email = services.terima_pelamar(pid, tgl_masuk, gaji, area_id, atasan_id, ptkp, u.karyawan_id,
+                                                    request.app.state.cfg.get("DEMO_PASSWORD"))
     except GagalPutus as e:
         return alihkan("/rekrutmen", str(e))
-    return alihkan(f"/karyawan/{kid}", f"{p['nama_lengkap']} diterima sebagai {kid}. Event employee.hired dikirim.{catatan}")
+    return alihkan(f"/karyawan/{kid}", f"{p['nama_lengkap']} diterima sebagai {kid}. {pesan_akses(kid, akses, email)} "
+                                       f"Event employee.hired dikirim.{catatan}")
 
 
 @router.post("/rekrutmen/onboarding/{kid}/selesai")

@@ -10,6 +10,7 @@ from web.akses import butuh_menu, cek_csrf
 from web.tampilan import alihkan, hari_ini, render
 
 from . import services
+from .akses import pesan_akses
 from .schemas import JENIS_KONTRAK, PTKP, STATUS_KERJA
 
 router = APIRouter(include_in_schema=False)
@@ -51,10 +52,11 @@ def simpan_baru(request: Request, nama: str = Form(""), nik: str = Form(""), jab
              "kontrak_akhir": date.fromisoformat(kontrak_akhir) if kontrak_akhir else None,
              "gaji": gaji, "ptkp": ptkp, "bank": bank, "rekening": rekening}
     try:
-        kid = services.tambah_karyawan(isian, p.karyawan_id)
+        kid, akses = services.tambah_karyawan(isian, p.karyawan_id, request.app.state.cfg.get("DEMO_PASSWORD"))
     except GagalPutus as e:
         return _form_baru(request, 422, str(e), isian)
-    return alihkan(f"/karyawan/{kid}", f"{nama.strip()} ditambahkan sebagai {kid}. Event employee.hired dikirim.")
+    return alihkan(f"/karyawan/{kid}", f"{nama.strip()} ditambahkan sebagai {kid}. "
+                                       f"{pesan_akses(kid, akses, email.strip().lower())} Event employee.hired dikirim.")
 
 
 @router.get("/karyawan/{karyawan_id}")

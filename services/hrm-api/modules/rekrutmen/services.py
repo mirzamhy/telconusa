@@ -3,6 +3,7 @@ from datetime import timedelta
 
 from core import db
 from core.errors import GagalPutus
+from modules.karyawan.akses import siapkan_akses
 from modules.karyawan.services import id_karyawan_berikut
 
 from .schemas import TAHAP_SELEKSI
@@ -56,7 +57,7 @@ def mundur(pelamar_id):
     return "Pelamar dicatat mundur"
 
 
-def terima_pelamar(pelamar_id, tgl_masuk, gaji, area_id, atasan_id, ptkp, saya):
+def terima_pelamar(pelamar_id, tgl_masuk, gaji, area_id, atasan_id, ptkp, saya, password=None):
     """Pelamar yang lolos penawaran menjadi karyawan ONBOARDING. Trigger database menulis employee.hired."""
     if gaji <= 0:
         raise GagalPutus("Isi gaji pokok.")
@@ -76,7 +77,8 @@ def terima_pelamar(pelamar_id, tgl_masuk, gaji, area_id, atasan_id, ptkp, saya):
         conn.execute("""insert into hrm.kontrak_kerja (karyawan_id, jenis_kontrak, tgl_mulai, tgl_akhir, disetujui_oleh_id)
                         values (%s, 'PROBATION', %s, %s, %s)""",
                      (kid, tgl_masuk, tgl_masuk + timedelta(days=89), saya if saya != kid else None))
-    return kid
+        akses = siapkan_akses(conn, kid, password)
+    return kid, akses, (None if email else p["email"])
 
 
 def daftar_onboarding():
