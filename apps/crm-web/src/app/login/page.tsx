@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { CRM_STAFF_ROLES, HRM_API, saveAuth } from "@/lib/auth";
+import { CRM_STAFF_ROLES, HRM_API, HRM_WEB, saveAuth } from "@/lib/auth";
 
 export default function CRMStaffLoginPage() {
   const router = useRouter();
@@ -29,7 +29,7 @@ export default function CRMStaffLoginPage() {
       const role = data.user.role;
       if (!CRM_STAFF_ROLES.includes(role)) {
         throw new Error(
-          `Akun Anda (${role}) bukan tim CRM/Teknisi. Gunakan portal divisi Anda atau Portal Karyawan Terpusat (:3002/login).`
+          `Akun Anda (${role}) bukan tim CRM/Teknisi. Gunakan portal divisi Anda atau Portal Karyawan Terpusat (${HRM_WEB}/login).`
         );
       }
 
@@ -120,7 +120,7 @@ export default function CRMStaffLoginPage() {
             </button>
           </div>
           <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-            <a href="http://localhost:3002/login" className="hover:text-[#E11D2E] font-semibold">
+            <a href={`${HRM_WEB}/login`} className="hover:text-[#E11D2E] font-semibold">
               Portal Karyawan (HRM ESS) →
             </a>
             <a href="http://localhost:3000" className="hover:text-[#E11D2E]">
