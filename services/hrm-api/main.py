@@ -41,6 +41,9 @@ async def jalankan_outbox(cfg):
         await asyncio.sleep(cfg.get("OUTBOX_JEDA_DETIK", 10))
 
 
+ORIGIN_NGROK = r"https://[a-z0-9-]+\.(ngrok-free\.(app|dev)|ngrok\.(app|dev|io))"
+
+
 def create_app(cfg=None):
     cfg = cfg or muat_config()
     logging.basicConfig(level=logging.INFO)
@@ -67,7 +70,11 @@ def create_app(cfg=None):
     # Web kelompok lain (crm-web, scm-web, finance-web di monorepo TelcoNusa) memanggil login HRM langsung
     # dari browser dengan token Bearer. Cookie tidak diizinkan lintas origin, jadi sesi dashboard tetap aman.
     from fastapi.middleware.cors import CORSMiddleware
-    app.add_middleware(CORSMiddleware, allow_origins=cfg.get("CORS_ORIGINS") or ["*"], allow_credentials=False,
+    # Web kelompok lain yang dibuka lewat ngrok (https://xxx.ngrok-free.app/.dev) juga diterima walau
+    # CORS_ORIGINS hanya berisi localhost, karena alamat ngrok tiap tim berbeda dan bisa berganti.
+    origins = cfg.get("CORS_ORIGINS") or ["*"]
+    app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=False,
+                       allow_origin_regex=None if origins == ["*"] else ORIGIN_NGROK,
                        allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
                        allow_headers=["Authorization", "Content-Type", "X-Correlation-Id", "ngrok-skip-browser-warning"])
 
