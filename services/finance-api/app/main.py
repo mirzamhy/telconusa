@@ -18,7 +18,7 @@ from shared.config import settings
 from shared.endpoint_admin import make_router as make_endpoint_router, startup_load as load_endpoints
 from shared.events import publish_event, verify_signature
 from shared.schemas import ErrorDetail, ErrorResponse, HealthResponse, now_wib_iso
-from shared.service_auth import require_service
+from shared.service_auth import require_service, service_headers
 
 from app.database import SessionLocal, get_db
 from app.models import (
@@ -70,6 +70,11 @@ class PaymentConfirmRequest(BaseModel):
 class PurchaseOrderDecision(BaseModel):
     action: Literal["approve", "reject"] = "approve"
     comment: str | None = None
+
+
+class PayrollDecision(BaseModel):
+    action: Literal["approve", "reject"] = "approve"
+    note: str | None = None
 
 
 def _paid_amounts(db: Session) -> dict[str, int]:
@@ -165,6 +170,100 @@ async def decide_purchase_order(
         detail = response.json().get("error") if response.headers.get("content-type", "").startswith("application/json") else response.text
         raise HTTPException(status_code=response.status_code, detail=detail)
     return response.json()
+
+
+def _payroll_journals(db: Session, run_id: str | None = None):
+    q = db.query(JournalEntry).filter(JournalEntry.source_type == "PAYROLL")
+    if run_id:
+        q = q.filter(JournalEntry.source_id == run_id)
+    return q.all()
+
+
+def _net_pay(db: Session, journal: JournalEntry) -> int:
+    """Utang gaji (2110) di jurnal accrual = gaji bersih yang harus ditransfer."""
+    return int(sum(line.credit for line in db.query(JournalLine)
+                   .filter_by(journal_entry_id=journal.id, account_code="2110").all()))
+
+
+@app.get("/api/v1/payroll-runs/pending")
+def pending_payroll_runs(
+    user: dict = Depends(require_roles("FINANCE_MANAGER", "DIRECTOR")),
+    db: Session = Depends(get_db),
+):
+    """Payroll dari HRM (event payroll.approved) yang sudah dijurnal beban, menunggu keputusan Finance."""
+    journals = _payroll_journals(db)
+    closed = {j.source_id for j in journals if j.rule_code in ("PR-PAY", "PR-REV")}
+    rows = []
+    for j in journals:
+        if j.rule_code != "PR-ACC" or j.source_id in closed:
+            continue
+        gross = int(sum(line.debit for line in db.query(JournalLine)
+                        .filter_by(journal_entry_id=j.id, account_code="6100").all()))
+        rows.append({"payroll_run_id": j.source_id, "journal_no": j.journal_no, "entry_date": j.entry_date.isoformat(),
+                     "gross": gross, "net_pay": _net_pay(db, j), "description": j.description})
+    return rows
+
+
+@app.post("/api/v1/payroll-runs/{run_id}/decision")
+async def decide_payroll_run(
+    run_id: str,
+    body: PayrollDecision,
+    user: dict = Depends(require_roles("FINANCE_MANAGER", "DIRECTOR")),
+    db: Session = Depends(get_db),
+):
+    """Keputusan Manajer Keuangan atas payroll HRM.
+
+    Setuju: persetujuan dikirim ke HRM (POST /api/v1/payroll-runs/{id}/approval), gaji bersih dibayar
+    (jurnal PR-PAY: Utang gaji / Kas), lalu event payroll.paid dikirim supaya HRM menerbitkan slip.
+    Tolak: HRM mengembalikan payroll ke Draf dan jurnal beban dibalik (PR-REV).
+    """
+    journals = _payroll_journals(db, run_id)
+    accrual = next((j for j in journals if j.rule_code == "PR-ACC"), None)
+    if not accrual:
+        raise HTTPException(status_code=404, detail=f"Payroll {run_id} belum diterima dari HRM")
+    if any(j.rule_code in ("PR-PAY", "PR-REV") for j in journals):
+        raise HTTPException(status_code=409, detail=f"Payroll {run_id} sudah diputuskan")
+    if body.action == "reject" and not (body.note or "").strip():
+        raise HTTPException(status_code=422, detail="Tulis alasan penolakan untuk HRM")
+
+    approver = user.get("employee_code") or user.get("sub")
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        response = await client.post(
+            f"{settings.HRM_API_URL.rstrip('/')}/api/v1/payroll-runs/{run_id}/approval",
+            json={"decision": "APPROVED" if body.action == "approve" else "REJECTED",
+                  "approver_id": approver, "note": body.note, "journal_ref": accrual.journal_no},
+            headers={**service_headers("finance", ["payroll:approve"], run_id),
+                     "Idempotency-Key": f"finance-{run_id}-{body.action}"},
+        )
+    if response.status_code != 200:
+        try:
+            detail = response.json().get("error") or response.json()
+        except ValueError:
+            detail = response.text
+        raise HTTPException(status_code=502 if response.status_code >= 500 else response.status_code, detail=detail)
+
+    lines = db.query(JournalLine).filter_by(journal_entry_id=accrual.id).all()
+    if body.action == "reject":
+        reversal = post_journal(
+            db, entry_date=date.today(), source_type="PAYROLL", source_id=run_id, rule_code="PR-REV",
+            description=f"Pembalikan beban gaji {run_id}: ditolak Finance",
+            lines=[(line.account_code, int(line.credit), int(line.debit)) for line in lines],
+        )
+        db.commit()
+        return {"payroll_run_id": run_id, "status": "REJECTED", "journal_no": reversal.journal_no}
+
+    net = _net_pay(db, accrual)
+    payment = post_journal(
+        db, entry_date=date.today(), source_type="PAYROLL", source_id=run_id, rule_code="PR-PAY",
+        description=f"Pembayaran gaji bersih {run_id}",
+        lines=[("2110", net, 0), ("1100", 0, net)],
+    )
+    paid_payload = {"payroll_run_id": run_id, "payment_ref": payment.journal_no,
+                    "paid_at": now_wib_iso(), "total_net": net}
+    db.add(OutboxEvent(event_type="payroll.paid", correlation_id=run_id, payload_json=json.dumps(paid_payload)))
+    db.commit()
+    await publish_event("payroll.paid", "finance", run_id, paid_payload)
+    return {"payroll_run_id": run_id, "status": "PAID", "journal_no": payment.journal_no, "net_pay": net}
 
 
 @app.get("/api/v1/invoices")

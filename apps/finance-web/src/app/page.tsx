@@ -12,6 +12,7 @@ export default function FinanceAccountingSuitePage() {
   const [token, setToken] = useState<string | null>(null);
   const [data, setData] = useState<any>(null);
   const [pendingPos, setPendingPos] = useState<any[]>([]);
+  const [pendingPayroll, setPendingPayroll] = useState<any[]>([]);
   const [endpoints, setEndpoints] = useState<Record<string, string>>({});
   const [tab, setTab] = useState<FinModule>("overview");
   const [expandedJe, setExpandedJe] = useState<string | null>("JE-000001");
@@ -47,6 +48,37 @@ export default function FinanceAccountingSuitePage() {
       .then((r) => (r.ok ? r.json() : []))
       .then(setPendingPos)
       .catch(() => setPendingPos([]));
+    fetch(`${FINANCE_API}/api/v1/payroll-runs/pending`, {
+      headers: { Authorization: `Bearer ${t}` },
+      cache: "no-store",
+    })
+      .then((r) => (r.ok ? r.json() : []))
+      .then(setPendingPayroll)
+      .catch(() => setPendingPayroll([]));
+  }
+
+  async function decidePayroll(runId: string, action: "approve" | "reject") {
+    if (!token) return;
+    let note: string | null = null;
+    if (action === "reject") {
+      note = window.prompt(`Alasan menolak payroll ${runId} (dikirim ke HRM):`);
+      if (!note) return;
+    }
+    const res = await fetch(`${FINANCE_API}/api/v1/payroll-runs/${runId}/decision`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ action, note }),
+    });
+    const body = await res.json().catch(() => null);
+    if (res.ok) {
+      setMsg(action === "approve"
+        ? `Payroll ${runId} disetujui dan dibayar ${formatIDR(body.net_pay)} (${body.journal_no}). HRM menerbitkan slip gaji.`
+        : `Payroll ${runId} ditolak dan dikembalikan ke HRM (${body.journal_no}).`);
+      loadSummary(token);
+    } else {
+      const d = body?.detail;
+      setMsg(d?.message || (typeof d === "string" ? d : null) || "Gagal memproses payroll.");
+    }
   }
 
   async function saveEndpoints() {
@@ -370,6 +402,45 @@ export default function FinanceAccountingSuitePage() {
 
           {tab === "ap" && (
             <div className="space-y-6">
+              <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
+                <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+                  <h2 className="font-display font-bold text-sm">Payroll dari HRM</h2>
+                  <span className="text-xs font-semibold text-slate-500">{pendingPayroll.length} payroll menunggu Finance</span>
+                </div>
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-50 text-slate-500 uppercase">
+                    <tr>
+                      <th className="p-3 text-left">Periode</th>
+                      <th className="p-3 text-left">Jurnal beban</th>
+                      <th className="p-3 text-right">Gaji bruto</th>
+                      <th className="p-3 text-right">Gaji bersih dibayar</th>
+                      <th className="p-3 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pendingPayroll.map((p: any) => (
+                      <tr key={p.payroll_run_id} className="border-t border-slate-100">
+                        <td className="p-3 font-mono-num font-bold">{p.payroll_run_id}</td>
+                        <td className="p-3 font-mono-num">{p.journal_no}</td>
+                        <td className="p-3 text-right font-mono-num">{formatIDR(p.gross)}</td>
+                        <td className="p-3 text-right font-mono-num font-bold">{formatIDR(p.net_pay)}</td>
+                        <td className="p-3 text-right space-x-2">
+                          <button onClick={() => decidePayroll(p.payroll_run_id, "approve")} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-bold cursor-pointer">
+                            Setujui &amp; bayar
+                          </button>
+                          <button onClick={() => decidePayroll(p.payroll_run_id, "reject")} className="px-3 py-1.5 rounded-lg bg-slate-200 text-slate-700 font-bold cursor-pointer">
+                            Tolak
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                    {pendingPayroll.length === 0 && (
+                      <tr><td colSpan={5} className="p-4 text-center text-slate-400">Tidak ada payroll HRM yang menunggu Finance.</td></tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
               <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
                 <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
                   <h2 className="font-display font-bold text-sm">Persetujuan PO dari SCM</h2>
