@@ -179,6 +179,20 @@ def _payroll_journals(db: Session, run_id: str | None = None):
     return q.all()
 
 
+def _payroll_rounds(journals) -> tuple[list, int, bool]:
+    """Payroll yang ditolak lalu disetujui ulang HRM punya beberapa putaran jurnal:
+    PR-ACC, PR-REV, PR-ACC-2, PR-REV-2, dan seterusnya. Putaran terakhir masih terbuka
+    kalau jumlah accrual lebih banyak dari pembalikan dan belum ada PR-PAY."""
+    accruals = sorted((j for j in journals if j.rule_code.startswith("PR-ACC")), key=lambda j: j.journal_no)
+    reversals = sum(1 for j in journals if j.rule_code.startswith("PR-REV"))
+    paid = any(j.rule_code == "PR-PAY" for j in journals)
+    return accruals, reversals, paid
+
+
+def _round_code(prefix: str, number: int) -> str:
+    return prefix if number == 1 else f"{prefix}-{number}"
+
+
 def _net_pay(db: Session, journal: JournalEntry) -> int:
     """Utang gaji (2110) di jurnal accrual = gaji bersih yang harus ditransfer."""
     return int(sum(line.credit for line in db.query(JournalLine)
@@ -191,12 +205,15 @@ def pending_payroll_runs(
     db: Session = Depends(get_db),
 ):
     """Payroll dari HRM (event payroll.approved) yang sudah dijurnal beban, menunggu keputusan Finance."""
-    journals = _payroll_journals(db)
-    closed = {j.source_id for j in journals if j.rule_code in ("PR-PAY", "PR-REV")}
+    by_run: dict[str, list] = {}
+    for j in _payroll_journals(db):
+        by_run.setdefault(j.source_id, []).append(j)
     rows = []
-    for j in journals:
-        if j.rule_code != "PR-ACC" or j.source_id in closed:
+    for journals in by_run.values():
+        accruals, reversals, paid = _payroll_rounds(journals)
+        if paid or len(accruals) <= reversals:
             continue
+        j = accruals[-1]
         gross = int(sum(line.debit for line in db.query(JournalLine)
                         .filter_by(journal_entry_id=j.id, account_code="6100").all()))
         rows.append({"payroll_run_id": j.source_id, "journal_no": j.journal_no, "entry_date": j.entry_date.isoformat(),
@@ -217,12 +234,12 @@ async def decide_payroll_run(
     (jurnal PR-PAY: Utang gaji / Kas), lalu event payroll.paid dikirim supaya HRM menerbitkan slip.
     Tolak: HRM mengembalikan payroll ke Draf dan jurnal beban dibalik (PR-REV).
     """
-    journals = _payroll_journals(db, run_id)
-    accrual = next((j for j in journals if j.rule_code == "PR-ACC"), None)
-    if not accrual:
+    accruals, reversals, paid = _payroll_rounds(_payroll_journals(db, run_id))
+    if not accruals:
         raise HTTPException(status_code=404, detail=f"Payroll {run_id} belum diterima dari HRM")
-    if any(j.rule_code in ("PR-PAY", "PR-REV") for j in journals):
+    if paid or len(accruals) <= reversals:
         raise HTTPException(status_code=409, detail=f"Payroll {run_id} sudah diputuskan")
+    accrual = accruals[-1]
     if body.action == "reject" and not (body.note or "").strip():
         raise HTTPException(status_code=422, detail="Tulis alasan penolakan untuk HRM")
 
@@ -233,7 +250,7 @@ async def decide_payroll_run(
             json={"decision": "APPROVED" if body.action == "approve" else "REJECTED",
                   "approver_id": approver, "note": body.note, "journal_ref": accrual.journal_no},
             headers={**service_headers("finance", ["payroll:approve"], run_id),
-                     "Idempotency-Key": f"finance-{run_id}-{body.action}"},
+                     "Idempotency-Key": f"finance-{run_id}-{body.action}-{accrual.journal_no}"},
         )
     if response.status_code != 200:
         try:
@@ -245,7 +262,8 @@ async def decide_payroll_run(
     lines = db.query(JournalLine).filter_by(journal_entry_id=accrual.id).all()
     if body.action == "reject":
         reversal = post_journal(
-            db, entry_date=date.today(), source_type="PAYROLL", source_id=run_id, rule_code="PR-REV",
+            db, entry_date=date.today(), source_type="PAYROLL", source_id=run_id,
+            rule_code=_round_code("PR-REV", reversals + 1),
             description=f"Pembalikan beban gaji {run_id}: ditolak Finance",
             lines=[(line.account_code, int(line.credit), int(line.debit)) for line in lines],
         )
@@ -855,13 +873,16 @@ async def receive_event(
         pph21 = int(data.get("total_pph21", 0))
         net = int(data.get("total_net", 0))
         bpjs_total = gross + bpjs_co - net - pph21
-        if gross > 0:
+        run_id = f"PAY-{period}"
+        accruals, reversals, paid = _payroll_rounds(_payroll_journals(db, run_id))
+        # Accrual baru hanya untuk payroll yang belum ada atau yang putaran terakhirnya ditolak.
+        if gross > 0 and not paid and len(accruals) == reversals:
             post_journal(
                 db,
                 entry_date=date.today(),
                 source_type="PAYROLL",
-                source_id=f"PAY-{period}",
-                rule_code="PR-ACC",
+                source_id=run_id,
+                rule_code=_round_code("PR-ACC", len(accruals) + 1),
                 description=f"Beban gaji & BPJS periode {period}",
                 lines=[
                     ("6100", gross, 0),
