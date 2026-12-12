@@ -152,10 +152,6 @@ def beranda_karyawan(p, hari):
              where pk.karyawan_id = %s and sg.status_terbit = 'TERBIT'
              group by pp.periode_payroll_id, pk.payroll_karyawan_id, t.transfer_id
              order by pp.periode_akhir desc limit 1""", (k,)),
-        "sertifikat": db.semua("""select nama_sertifikat, tgl_kedaluwarsa, tgl_kedaluwarsa - %s as sisa_hari
-                                    from hrm.sertifikat
-                                   where karyawan_id = %s and status_sertifikat = 'AKTIF' and tgl_kedaluwarsa <= %s
-                                   order by tgl_kedaluwarsa""", (hari, k, hari + timedelta(days=60))),
         "jam_kerja": jk,
         "grafik_jam": _grafik_jam(jk),
         "menit_minggu": sum(r["menit"] for r in minggu),
@@ -277,10 +273,6 @@ def beranda_staf_hr(p, hari):
           select 3, kk.karyawan_id, 'Kontrak ' || lower(kk.jenis_kontrak) || ' berakhir', 'Berakhir ',
                  kk.tgl_akhir, kk.tgl_akhir - %(h)s, '/karyawan', 'Tinjau'
             from hrm.kontrak_kerja kk where kk.tgl_akhir between %(h)s and %(batas)s
-          union all
-          select 4, s.karyawan_id, s.nama_sertifikat, 'Kedaluwarsa ', s.tgl_kedaluwarsa,
-                 s.tgl_kedaluwarsa - %(h)s, '/sertifikat', 'Ingatkan'
-            from hrm.sertifikat s where s.status_sertifikat = 'AKTIF' and s.tgl_kedaluwarsa between %(h)s and %(batas)s
         ) x
         join hrm.karyawan k on k.karyawan_id = x.karyawan_id
         join hrm.jabatan j on j.jabatan_id = k.jabatan_id

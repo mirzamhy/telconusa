@@ -153,9 +153,9 @@ language sql stable as $$
 $$;
 
 -- GET /employees/available?role=&area=&date=&shift=   (dipanggil CRM)
--- Syarat: aktif, terjadwal, tidak cuti/izin/alpa, tidak diskors,
--- dan teknisi wajib punya sertifikat K3 ketinggian yang masih berlaku.
-create or replace function hrm.fn_karyawan_tersedia(
+-- Syarat: aktif atau probation, terjadwal, dan tidak cuti/izin/alpa hari itu.
+drop function if exists hrm.fn_karyawan_tersedia(text, text, date, text);
+create function hrm.fn_karyawan_tersedia(
   p_kelompok_kerja text,
   p_area_kode      text default null,
   p_tanggal        date default current_date,
@@ -167,16 +167,10 @@ returns table (
   nama_jabatan text,
   area_kode text,
   shift_kode text,
-  lokasi_tugas text,
-  sertifikat_aktif text[]
+  lokasi_tugas text
 )
 language sql stable as $$
-  select k.karyawan_id, k.nama_lengkap, j.nama_jabatan, a.kode, s.kode, js.lokasi_tugas,
-         array(select distinct st.jenis_sertifikat
-                 from hrm.sertifikat st
-                where st.karyawan_id = k.karyawan_id
-                  and st.status_sertifikat = 'AKTIF'
-                  and (st.tgl_kedaluwarsa is null or st.tgl_kedaluwarsa >= p_tanggal))
+  select k.karyawan_id, k.nama_lengkap, j.nama_jabatan, a.kode, s.kode, js.lokasi_tugas
     from hrm.karyawan k
     join hrm.jabatan j       on j.jabatan_id = k.jabatan_id
     left join hrm.area_kerja a on a.area_id = k.area_id
@@ -196,17 +190,6 @@ language sql stable as $$
                       where ab.karyawan_id = k.karyawan_id
                         and ab.tgl_absensi = p_tanggal
                         and ab.status_absensi in ('ALPA','CUTI','SAKIT','IZIN'))
-     and not exists (select 1 from hrm.disiplin ds
-                      where ds.karyawan_id = k.karyawan_id
-                        and ds.jenis_sanksi = 'SKORSING'
-                        and ds.status_sanksi = 'AKTIF'
-                        and p_tanggal between ds.tgl_mulai and coalesce(ds.tgl_akhir, p_tanggal))
-     and (j.kelompok_kerja <> 'TEKNISI' or exists (
-            select 1 from hrm.sertifikat st
-             where st.karyawan_id = k.karyawan_id
-               and st.jenis_sertifikat = 'K3_KETINGGIAN'
-               and st.status_sertifikat = 'AKTIF'
-               and (st.tgl_kedaluwarsa is null or st.tgl_kedaluwarsa >= p_tanggal)))
    order by k.karyawan_id;
 $$;
 

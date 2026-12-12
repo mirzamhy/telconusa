@@ -66,11 +66,8 @@ def profil(karyawan_id, hari):
         "kontrak": db.semua("""select kk.*, p.nama_lengkap as penyetuju from hrm.kontrak_kerja kk
                                  left join hrm.karyawan p on p.karyawan_id = kk.disetujui_oleh_id
                                 where kk.karyawan_id = %s order by kk.tgl_mulai desc""", (karyawan_id,)),
-        "sertifikat": db.semua("""select *, tgl_kedaluwarsa - %s as sisa_hari from hrm.sertifikat where karyawan_id = %s
-                                   order by tgl_kedaluwarsa""", (hari, karyawan_id)),
         "offboarding": db.satu("""select * from hrm.offboarding where karyawan_id = %s and status_proses <> 'DIBATALKAN'
                                    order by tgl_pengajuan desc limit 1""", (karyawan_id,)),
-        "disiplin": db.semua("select * from hrm.disiplin where karyawan_id = %s order by tgl_mulai desc", (karyawan_id,)),
         "bawahan": db.semua("""select karyawan_id, nama_lengkap as nama from hrm.karyawan where atasan_id = %s
                                 and status_kerja in ('AKTIF','PROBATION','ONBOARDING') order by nama_lengkap""", (karyawan_id,)),
         "saldo": db.satu("""select sc.hak_hari, sc.terpakai_hari from hrm.saldo_cuti sc join hrm.jenis_cuti jc using (jenis_cuti_id)

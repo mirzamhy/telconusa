@@ -85,7 +85,7 @@
           "Karyawan"
         ],
         "summary": "Karyawan Tersedia",
-        "description": "Pekerja yang siap ditugaskan (dipanggil CRM). Syarat: aktif, terjadwal, tidak cuti atau alpa,\ntidak diskors, dan teknisi wajib punya sertifikat K3 ketinggian yang masih berlaku.",
+        "description": "Pekerja yang siap ditugaskan (dipanggil CRM). Syarat: aktif atau probation, terjadwal,\ndan tidak cuti, izin, sakit, atau alpa hari itu.",
         "operationId": "karyawan_tersedia_api_v1_employees_available_get",
         "security": [
           {
@@ -1455,13 +1455,6 @@
               }
             ],
             "title": "First Location"
-          },
-          "certificates": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array",
-            "title": "Certificates"
           }
         },
         "type": "object",
@@ -1471,8 +1464,7 @@
           "position",
           "area_code",
           "shift_code",
-          "first_location",
-          "certificates"
+          "first_location"
         ],
         "title": "KaryawanTersedia"
       },

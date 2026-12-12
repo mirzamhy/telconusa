@@ -90,7 +90,6 @@ class KaryawanTersedia(BaseModel):
     area_code: str | None
     shift_code: str
     first_location: str | None
-    certificates: list[str]
 
 
 class HalamanKaryawanTersedia(BaseModel):

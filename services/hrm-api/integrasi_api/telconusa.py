@@ -133,8 +133,12 @@ def karyawan_tersedia(role, city_code, hari):
          where k.status_kerja in ('AKTIF', 'PROBATION')
            and j.nama_jabatan = any(%(jabatan)s)
            and not exists (select 1 from hrm.cuti c
-                            where c.karyawan_id = k.karyawan_id and c.status_pengajuan = 'DISETUJUI'
+                            where c.karyawan_id = k.karyawan_id
+                              and c.status_pengajuan in ('DISETUJUI', 'DISETUJUI_TAHAP_1')
                               and %(hari)s between c.tgl_mulai and c.tgl_akhir)
+           and not exists (select 1 from hrm.absensi ab
+                            where ab.karyawan_id = k.karyawan_id and ab.tgl_absensi = %(hari)s
+                              and ab.status_absensi in ('ALPA', 'CUTI', 'SAKIT', 'IZIN'))
          order by k.karyawan_id""", {"hari": hari, "jabatan": jabatan})
     skor_bulan = aktivitas.skor_kpi(hari)   # KPI periode gaji berjalan, sama dengan halaman KPI karyawan
     hasil = []

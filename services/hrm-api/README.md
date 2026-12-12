@@ -134,7 +134,7 @@ api/
     rekrutmen/         pelamar, seleksi, terima jadi karyawan, onboarding
     absensi/           absensi saya, jadwal, kehadiran tim, shift, koreksi
     cuti/              cuti & lembur, saldo cuti
-    kinerja/           penilaian, sertifikat, disiplin
+    kinerja/           KPI karyawan dan kinerja saya
     master/            data master: departemen, jabatan (tunjangan), area kerja
     persetujuan/       persetujuan atasan dan keputusan Manajer HR
     payroll/           periode, slip, komponen; hitung.py (mesin hitung), finance.py (tarik data Finance)

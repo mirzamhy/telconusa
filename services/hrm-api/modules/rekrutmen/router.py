@@ -5,6 +5,7 @@ import requests
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 
 from core.errors import ApiError, GagalPutus
+from integrasi_api.telconusa_peta import departemen as peta_departemen
 from modules.integrasi.klien import cek_anggaran
 from modules.karyawan import services as karyawan_services
 from modules.karyawan.akses import pesan_akses
@@ -66,9 +67,10 @@ def terima(request: Request, pid: int, tgl_masuk: date = Form(...), gaji: int = 
     # Rancangan: cek anggaran Finance sebelum menerima karyawan baru. Kalau Finance belum terhubung, dicatat di pesan.
     catatan = ""
     try:
-        hasil = cek_anggaran(request.app.state.cfg, p["kode_pusat_biaya"], gaji * 12, f"Rekrutmen {p['jabatan']}")
+        pusat_biaya = peta_departemen(p["departemen"])[1]
+        hasil = cek_anggaran(request.app.state.cfg, pusat_biaya, gaji * 12, tgl_masuk.year, f"Rekrutmen {p['jabatan']}")
         if isinstance(hasil, dict) and hasil.get("approved") is False:
-            return alihkan("/rekrutmen", f"Finance menolak: anggaran {p['kode_pusat_biaya']} tidak cukup.")
+            return alihkan("/rekrutmen", f"Finance menolak: anggaran {pusat_biaya} tidak cukup.")
     except ApiError as e:
         if e.code == "PARTNER_NOT_CONFIGURED":
             catatan = " Cek anggaran dilewati karena koneksi ke API Finance belum diatur di .env."

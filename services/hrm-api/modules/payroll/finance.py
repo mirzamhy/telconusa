@@ -4,9 +4,21 @@ from core.errors import ApiError
 from modules.integrasi.klien import ambil_komisi, ambil_pinjaman
 
 
+def _atau_kosong(ambil, cfg, kode_periode, belum_ada, nama):
+    """Finance monorepo belum menyediakan semua endpoint. 404 berarti belum ada data, bukan gagal."""
+    try:
+        return ambil(cfg, kode_periode)
+    except ApiError as e:
+        if (e.details or {}).get("partner_status") == 404:
+            belum_ada.append(nama)
+            return []
+        raise
+
+
 def tarik_komponen_finance(cfg, kode_periode):
-    komisi = ambil_komisi(cfg, kode_periode)
-    pinjaman = ambil_pinjaman(cfg, kode_periode)
+    belum_ada = []
+    komisi = _atau_kosong(ambil_komisi, cfg, kode_periode, belum_ada, "komisi")
+    pinjaman = _atau_kosong(ambil_pinjaman, cfg, kode_periode, belum_ada, "pinjaman")
 
     with db.transaksi() as conn:
         periode = conn.execute("select * from hrm.periode_payroll where kode_periode = %s",
@@ -37,4 +49,5 @@ def tarik_komponen_finance(cfg, kode_periode):
             if not hasil:
                 tidak_dikenal.append(karyawan_id)
 
-    return {"komisi": len(komisi), "pinjaman": len(pinjaman), "karyawan_tidak_ada_di_periode": tidak_dikenal}
+    return {"komisi": len(komisi), "pinjaman": len(pinjaman), "karyawan_tidak_ada_di_periode": tidak_dikenal,
+            "belum_disediakan": belum_ada}

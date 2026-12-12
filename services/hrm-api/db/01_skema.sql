@@ -303,19 +303,6 @@ create table hrm.aturan_persetujuan (
 
 -- 04 FITUR PENDUKUNG & AUDIT INTEGRASI
 
-create table hrm.sertifikat (
-  sertifikat_id integer generated always as identity primary key,
-  karyawan_id text not null references hrm.karyawan (karyawan_id),
-  jenis_sertifikat text not null check (jenis_sertifikat in ('K3_KETINGGIAN','FIBER_OPTIK','LISTRIK','LAINNYA')),
-  nama_sertifikat text not null,
-  nomor_sertifikat text not null unique,
-  tgl_terbit date not null,
-  tgl_kedaluwarsa date null,
-  dokumen_url text null,
-  status_sertifikat text not null default 'AKTIF' check (status_sertifikat in ('AKTIF','DICABUT')),
-  check (tgl_kedaluwarsa is null or tgl_kedaluwarsa > tgl_terbit)
-);
-
 create table hrm.penilaian_kinerja (
   penilaian_id integer generated always as identity primary key,
   karyawan_id text not null references hrm.karyawan (karyawan_id),
@@ -330,18 +317,6 @@ create table hrm.penilaian_kinerja (
   referensi_kpi_external text null,
   unique (karyawan_id, tahun, kuartal),
   check (penilai_id <> karyawan_id)
-);
-
-create table hrm.disiplin (
-  disiplin_id integer generated always as identity primary key,
-  karyawan_id text not null references hrm.karyawan (karyawan_id),
-  penetap_id text not null references hrm.karyawan (karyawan_id),
-  jenis_sanksi text not null check (jenis_sanksi in ('TEGURAN_LISAN','SP1','SP2','SP3','SKORSING')),
-  alasan text not null,
-  tgl_mulai date not null,
-  tgl_akhir date null,
-  status_sanksi text not null default 'AKTIF' check (status_sanksi in ('AKTIF','SELESAI','DICABUT')),
-  check (penetap_id <> karyawan_id)
 );
 
 -- Inbox + outbox event. Event masuk: event_id dari pengirim (anti dobel).
@@ -504,7 +479,6 @@ create index on hrm.jadwal_shift (tanggal, shift_id);
 create index on hrm.absensi (tgl_absensi);
 create index on hrm.cuti (karyawan_id, tgl_mulai, tgl_akhir);
 create index on hrm.lembur (karyawan_id, tanggal);
-create index on hrm.sertifikat (karyawan_id, jenis_sertifikat);
 create index on hrm.delegasi_persetujuan (pemberi_id, tgl_mulai);
 create index on hrm.aturan_persetujuan (jenis_dokumen, urutan);
 create index on hrm.catatan_event (arah, status_proses, coba_lagi_pada);

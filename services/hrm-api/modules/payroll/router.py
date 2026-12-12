@@ -70,7 +70,10 @@ def tarik(request: Request, periode_id: int, csrf: str = Form(""), u=Depends(but
     except (ApiError, requests.RequestException) as e:
         pesan = e.message if isinstance(e, ApiError) else e.__class__.__name__
         return alihkan(tujuan, f"Gagal menarik dari Finance: {pesan}")
-    return alihkan(tujuan, f"Dari Finance: {r['komisi']} komisi dan {r['pinjaman']} cicilan pinjaman ditarik.")
+    pesan = f"Dari Finance: {r['komisi']} komisi dan {r['pinjaman']} cicilan pinjaman ditarik."
+    if r.get("belum_disediakan"):
+        pesan += f" Finance belum menyediakan data {' dan '.join(r['belum_disediakan'])}, jadi dihitung nol."
+    return alihkan(tujuan, pesan)
 
 
 @router.post("/payroll/{periode_id}/kunci")

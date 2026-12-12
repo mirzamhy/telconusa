@@ -5,6 +5,7 @@ import hmac
 import json
 import os
 import time
+from datetime import date
 
 import jwt
 import pytest
@@ -78,6 +79,27 @@ def test_karyawan_tersedia_bentuk_kontrak(client):
     rina = next(x for x in r.json() if x["employee_code"] == "EMP-0042")
     assert set(rina) == {"employee_code", "full_name", "city_code", "shift_name", "is_busy", "open_tickets", "kpi_score"}
     assert rina["city_code"] == "JKT" and rina["shift_name"] == "MORNING"
+
+
+def test_teknisi_cuti_tidak_ditawarkan_ke_crm(client):
+    # Teknisi aktif ditawarkan ke CRM, kecuali sedang cuti yang sudah disetujui.
+    from integrasi_api import telconusa
+    hari = date(2026, 11, 24)
+
+    def kode():
+        return {x["employee_code"] for x in telconusa.karyawan_tersedia("TECHNICIAN", None, hari)}
+    assert {"EMP-0042", "EMP-0045"} <= kode()  # Yoga tanpa sertifikat pun ikut ditawarkan
+    with db.transaksi() as conn:
+        cuti = conn.execute("""insert into hrm.cuti (karyawan_id, jenis_cuti_id, tgl_mulai, tgl_akhir, durasi_hari, alasan,
+                                                     status_pengajuan)
+                               select 'EMP-0042', jenis_cuti_id, %s, %s, 1, 'uji', 'DISETUJUI'
+                                 from hrm.jenis_cuti where kode = 'TAHUNAN' returning cuti_id""", (hari, hari)).fetchone()
+    try:
+        assert "EMP-0042" not in kode()
+    finally:
+        with db.transaksi() as conn:
+            conn.execute("delete from hrm.cuti where cuti_id = %s", (cuti["cuti_id"],))
+    assert "EMP-0042" in kode()
 
 
 def test_detail_karyawan_bentuk_kontrak(client):

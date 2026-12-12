@@ -13,6 +13,31 @@ COBA_ULANG = [1, 3, 9]   # detik, untuk 429 dan 5xx
 HEADER_NGROK = {"ngrok-skip-browser-warning": "1"}
 
 
+def _json_atau_none(resp):
+    try:
+        return resp.json() if resp.content else {}
+    except ValueError:
+        return None
+
+
+def _kode_galat(body):
+    if isinstance(body, dict) and isinstance(body.get("error"), dict):
+        return body["error"].get("code")
+    return None
+
+
+def _pesan_galat(resp, body):
+    """Pesan galat mitra: format kontrak {error:{message}}, FastAPI {detail}, atau 404 endpoint belum ada."""
+    if isinstance(body, dict):
+        if isinstance(body.get("error"), dict) and body["error"].get("message"):
+            return body["error"]["message"]
+        if body.get("detail") == "Not Found":
+            return f"endpoint {resp.request.path_url.split('?')[0]} belum disediakan"
+        if body.get("detail"):
+            return str(body["detail"])[:300]
+    return f"HTTP {resp.status_code}"
+
+
 class KlienModul:
     def __init__(self, modul, base_url, client_secret, timeout=10, token_sendiri=None):
         if not base_url:
@@ -67,13 +92,19 @@ class KlienModul:
                 self._token = None
                 headers["Authorization"] = f"Bearer {self._ambil_token()}"
                 continue
+            # Tunnel mitra yang mati dijawab oleh ngrok/Cloudflare sendiri (halaman HTML), bukan oleh API mereka.
+            if resp.headers.get("ngrok-error-code") or resp.status_code == 530:
+                raise ApiError(503, "PARTNER_UNAVAILABLE",
+                               f"Tunnel {self.modul} sedang mati ({resp.headers.get('ngrok-error-code') or 'HTTP 530'})")
             if resp.status_code == 429 or resp.status_code >= 500:
                 continue
+            body = _json_atau_none(resp)
             if resp.status_code >= 400:
-                galat = resp.json().get("error", {}) if resp.content else {}
-                raise ApiError(502, "PARTNER_ERROR", f"{self.modul} menolak: {galat.get('message', resp.text)}",
-                               {"partner_status": resp.status_code, "partner_code": galat.get("code")})
-            return resp.json()
+                raise ApiError(502, "PARTNER_ERROR", f"{self.modul} menolak: {_pesan_galat(resp, body)}",
+                               {"partner_status": resp.status_code, "partner_code": _kode_galat(body)})
+            if body is None:
+                raise ApiError(502, "PARTNER_ERROR", f"{self.modul} membalas bukan JSON (HTTP {resp.status_code})")
+            return body
         raise ApiError(503, "PARTNER_UNAVAILABLE", f"API {self.modul} terus gagal setelah dicoba ulang")
 
     def semua_halaman(self, path, params):
@@ -114,11 +145,12 @@ def ambil_pinjaman(cfg, kode_periode):
     return klien(cfg, "FINANCE").semua_halaman("/employee-loans", {"period": kode_periode})
 
 
-def cek_anggaran(cfg, pusat_biaya, nominal, keperluan):
-    # POST /budgets/check milik Finance, dipakai saat rekrutmen
+def cek_anggaran(cfg, pusat_biaya, nominal, tahun, keperluan):
+    # POST /budgets/check milik Finance, dipakai saat rekrutmen.
+    # Nama field mengikuti contracts/openapi/finance.yaml; pusat_biaya memakai kode monorepo (CC-OPS, dst.).
     return klien(cfg, "FINANCE").panggil("POST", "/budgets/check",
-                                         json={"cost_center": pusat_biaya, "amount": nominal,
-                                               "purpose": keperluan})
+                                         json={"cost_center_code": pusat_biaya, "amount": nominal,
+                                               "fiscal_year": tahun, "purpose": keperluan})
 
 
 def ambil_kpi(cfg, karyawan_id, periode):

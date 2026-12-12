@@ -22,10 +22,6 @@ select v.id, v.nama, j.jabatan_id, a.area_id, v.atasan, v.email, v.masuk::date, 
   join hrm.jabatan j on j.nama_jabatan = v.jabatan
   join hrm.area_kerja a on a.kode = v.area;
 
-insert into hrm.sertifikat (karyawan_id, jenis_sertifikat, nama_sertifikat, nomor_sertifikat, tgl_terbit, tgl_kedaluwarsa)
-values ('EMP-0042', 'K3_KETINGGIAN', 'K3 Bekerja di Ketinggian', 'K3H-2025-0042', '2025-01-15', '2028-01-15'),
-       ('EMP-0042', 'FIBER_OPTIK',   'Teknisi Fiber Optik',      'FO-2025-0042',  '2025-02-10', '2027-02-10');
-
 insert into hrm.jadwal_shift (karyawan_id, shift_id, tanggal, lokasi_tugas)
 select 'EMP-0042', s.shift_id, date '2026-11-24', 'WO-000123'
   from hrm.shift s where s.kode = 'SFT-PAGI';
@@ -135,16 +131,6 @@ select v.k, v.jenis, v.mulai::date, v.akhir::date, 'EMP-0002'
     ('EMP-0047', 'PROBATION', '2026-11-17', '2027-02-16')
   ) as v(k, jenis, mulai, akhir)
  where not exists (select 1 from hrm.kontrak_kerja kk where kk.karyawan_id = v.k and kk.tgl_mulai = v.mulai::date);
-
--- Sertifikat. K3 Bayu habis 20 Desember (muncul di "Perlu ditindak"). Yoga belum punya K3,
--- jadi tidak ikut daftar teknisi tersedia untuk CRM.
-insert into hrm.sertifikat (karyawan_id, jenis_sertifikat, nama_sertifikat, nomor_sertifikat, tgl_terbit, tgl_kedaluwarsa)
-select v.* from (values
-    ('EMP-0043', 'K3_KETINGGIAN', 'K3 Bekerja di Ketinggian', 'K3H-2024-0043', date '2024-12-20', date '2026-12-20'),
-    ('EMP-0043', 'FIBER_OPTIK',   'Teknisi Fiber Optik',      'FO-2024-0043',  date '2024-01-15', date '2027-01-15'),
-    ('EMP-0044', 'K3_KETINGGIAN', 'K3 Bekerja di Ketinggian', 'K3H-2025-0044', date '2025-04-10', date '2028-04-10')
-  ) as v(k, jenis, nama, nomor, terbit, habis)
- where not exists (select 1 from hrm.sertifikat s where s.nomor_sertifikat = v.nomor);
 
 -- Jadwal shift minggu ini.
 insert into hrm.jadwal_shift (karyawan_id, shift_id, tanggal, lokasi_tugas)
@@ -401,7 +387,3 @@ select v.* from (values
   ) as v(k, penilai, tahun, kuartal, kpi, perilaku, hadir, sumber, ref)
 on conflict (karyawan_id, tahun, kuartal) do nothing;
 
--- Teguran lisan karena terlambat berulang selama masa percobaan.
-insert into hrm.disiplin (karyawan_id, penetap_id, jenis_sanksi, alasan, tgl_mulai, tgl_akhir)
-select 'EMP-0045', 'EMP-0007', 'TEGURAN_LISAN', 'Terlambat lebih dari 15 menit tiga kali dalam November', '2026-11-24', null
- where not exists (select 1 from hrm.disiplin where karyawan_id = 'EMP-0045' and jenis_sanksi = 'TEGURAN_LISAN');

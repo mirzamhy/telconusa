@@ -125,18 +125,14 @@ def test_atur_shift_dan_saldo(client):
     assert "tidak boleh lebih kecil" in kirim(client, "/cuti/saldo", karyawan_id="EMP-0044", tahun="2026", hak="2")[1]
 
 
-def test_sertifikat_disiplin(client):
+def test_sertifikat_sudah_dihapus(client):
+    # Fitur sertifikat dan disiplin dihapus: menunya hilang dan alamatnya tidak ada lagi.
     masuk(client, "lina")
-    kirim(client, "/sertifikat", karyawan_id="EMP-0045", jenis="K3_KETINGGIAN", nama="K3 Bekerja di Ketinggian",
-          nomor="K3H-2026-0045", terbit="2026-11-20", kedaluwarsa="2029-11-20")
-    assert "sudah terdaftar" in kirim(client, "/sertifikat", karyawan_id="EMP-0045", jenis="K3_KETINGGIAN",
-                                      nama="K3", nomor="K3H-2026-0045", terbit="2026-11-20")[1]
-    assert "wajib punya tanggal akhir" in kirim(client, "/disiplin", karyawan_id="EMP-0045", jenis="SKORSING",
-                                                alasan="x", mulai="2026-11-24")[1]
-    kirim(client, "/disiplin", karyawan_id="EMP-0045", jenis="SKORSING", alasan="Tidak memakai APD", mulai="2026-11-25",
-          akhir="2026-11-27")
-    tersedia = db.semua("select karyawan_id from hrm.fn_karyawan_tersedia('TEKNISI', 'AREA-JKT-SEL', '2026-11-25', 'SFT-PAGI')")
-    assert "EMP-0045" not in [r["karyawan_id"] for r in tersedia]  # skorsing menutup penugasan dari CRM
+    assert "/sertifikat" not in client.get("/").text
+    assert client.get("/sertifikat").status_code == 404
+    # Teknisi probation tanpa sertifikat (Yoga) sekarang bisa ditawarkan ke CRM selama terjadwal dan tidak cuti.
+    tersedia = db.semua("select karyawan_id from hrm.fn_karyawan_tersedia('TEKNISI', 'AREA-JKT-SEL', '2026-11-24', null)")
+    assert "EMP-0045" in [r["karyawan_id"] for r in tersedia]
 
 
 def test_rekrutmen_sampai_offboarding(client):

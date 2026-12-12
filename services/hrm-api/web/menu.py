@@ -42,7 +42,6 @@ MENU = [
     _m("absensi", "Absensi & shift", "clock", "/absensi", {"STAF_HR"}, "Kelola"),
     _m("cuti", "Pengajuan cuti & lembur", "leave", "/cuti", {"STAF_HR"}, "Kelola", "cuti_menunggu"),
     _m("kpi", "KPI karyawan", "naik", "/kpi", {"STAF_HR", "MANAJER_HR"}, "Kelola"),
-    _m("sertifikat", "Sertifikat & disiplin", "badge", "/sertifikat", {"STAF_HR", "MANAJER_HR"}, "Kelola"),
     _m("rekrut", "Rekrutmen", "doc", "/rekrutmen", {"STAF_HR"}, "Kelola"),
     _m("master", "Data master", "slider", "/data-master", {"STAF_HR", "MANAJER_HR"}, "Kelola"),
     _m("referral", "Kode referral", "link", "/referral", {"STAF_HR", "MANAJER_HR"}, "Kelola"),

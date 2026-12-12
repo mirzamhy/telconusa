@@ -83,17 +83,6 @@
       {% else %}<div class="note">{{ ikon('info') }}<span>Karyawan sudah tidak aktif.</span></div>{% endif %}
     </section>
 
-    <section class="card"><div class="card-h"><h2>Sertifikat dan disiplin</h2></div>
-      <div class="list">{% for s in sertifikat %}
-        <div class="row"><span class="tile">{{ ikon('badge') }}</span><div class="t"><b>{{ s.nama_sertifikat }}</b><span>{{ s.nomor_sertifikat }}{% if s.tgl_kedaluwarsa %} · sampai {{ tgl(s.tgl_kedaluwarsa) }} {{ s.tgl_kedaluwarsa.year }}{% endif %}</span></div>
-          {% if s.status_sertifikat != 'AKTIF' %}{{ ui.pil('', 'Dicabut') }}{% elif s.sisa_hari is not none and s.sisa_hari <= 60 %}{{ ui.pil('warn', s.sisa_hari ~ ' hari') }}{% else %}{{ ui.pil('ok', 'Berlaku') }}{% endif %}</div>
-      {% endfor %}
-      {% for d in disiplin %}
-        <div class="row"><span class="tile">{{ ikon('alert') }}</span><div class="t"><b>{{ d.jenis_sanksi|replace('_', ' ')|capitalize }}</b><span>{{ tgl(d.tgl_mulai) }} · {{ d.alasan }}</span></div>{{ ui.pil('warn' if d.status_sanksi == 'AKTIF' else '', d.status_sanksi|capitalize) }}</div>
-      {% endfor %}</div>
-      {% if not sertifikat and not disiplin %}{{ ui.kosong('Tidak ada catatan', 'Sertifikat dan sanksi diatur di Sertifikat & disiplin.', 'badge', 'netral') }}{% endif %}
-    </section>
-
     <section class="card"><div class="card-h"><h2>Event ke modul lain</h2></div>
       {% if event %}<div class="list">{% for e in event %}
         <div class="row"><span class="tile">{{ ikon('link') }}</span><div class="t"><b>{{ e.jenis_event }}</b><span>{{ tgl(e.dibuat_pada) }} {{ jam(e.dibuat_pada) }}</span></div>{{ ui.pil_status(e.status_proses) }}</div>

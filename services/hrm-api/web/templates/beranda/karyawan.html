@@ -85,7 +85,4 @@
   </section>
 </div>
 
-{% for s in sertifikat %}
-<div class="note warn">{{ ikon('badge') }}<span><b>{{ s.nama_sertifikat }}</b> berakhir {{ tgl(s.tgl_kedaluwarsa) }} {{ s.tgl_kedaluwarsa.year }}, {{ s.sisa_hari }} hari lagi. Teknisi tanpa sertifikat aktif tidak muncul di daftar teknisi tersedia untuk CRM.</span></div>
-{% endfor %}
 {% endblock %}

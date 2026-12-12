@@ -54,8 +54,8 @@ def karyawan_tersedia(request: Request,
                       shift: str | None = Query(None, examples=["SFT-PAGI"]),
                       halaman: Halaman = Depends(),
                       modul: str = Depends(butuh_scope("employees:available", "employees:read"))):
-    """Pekerja yang siap ditugaskan (dipanggil CRM). Syarat: aktif, terjadwal, tidak cuti atau alpa,
-    tidak diskors, dan teknisi wajib punya sertifikat K3 ketinggian yang masih berlaku.
+    """Pekerja yang siap ditugaskan (dipanggil CRM). Syarat: aktif atau probation, terjadwal,
+    dan tidak cuti, izin, sakit, atau alpa hari itu.
 
     Dengan token layanan monorepo TelcoNusa, jawabannya array sesuai contracts/openapi/hrm.yaml
     (employee_code, is_busy, open_tickets, kpi_score)."""
@@ -66,8 +66,8 @@ def karyawan_tersedia(request: Request,
     rows = db.semua("select * from hrm.fn_karyawan_tersedia(%s, %s, %s, %s)",
                     (role, area, tanggal or date.today(), shift))
     data = [{"employee_id": r["karyawan_id"], "name": r["nama_lengkap"], "position": r["nama_jabatan"],
-             "area_code": r["area_kode"], "shift_code": r["shift_kode"], "first_location": r["lokasi_tugas"],
-             "certificates": r["sertifikat_aktif"]} for r in rows]
+             "area_code": r["area_kode"], "shift_code": r["shift_kode"], "first_location": r["lokasi_tugas"]}
+            for r in rows]
     return halaman.potong(data)
 
 

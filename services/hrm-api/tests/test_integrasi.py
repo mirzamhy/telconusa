@@ -86,7 +86,9 @@ def test_pengaju_tidak_menyetujui_sendiri(client):
 def test_teknisi_tersedia(client):
     r = client.get("/api/v1/employees/available?role=TEKNISI&area=AREA-JKT-SEL&date=2026-11-24&shift=SFT-PAGI",
                    headers=token(client, "CRM"))
-    assert r.json()["total"] == 1 and r.json()["data"][0]["employee_id"] == "EMP-0042"
+    # Rina dan Yoga terjadwal shift pagi hari itu dan tidak cuti, jadi keduanya bisa ditugaskan.
+    assert [x["employee_id"] for x in r.json()["data"]] == ["EMP-0042", "EMP-0045"]
+    assert "certificates" not in r.json()["data"][0]
 
 
 def test_ringkasan_belum_siap_sebelum_hr(client):
@@ -208,9 +210,46 @@ def test_tarik_komisi_dan_pinjaman(app, client, monkeypatch):
     from modules.payroll.finance import tarik_komponen_finance
     hasil = tarik_komponen_finance(app.state.cfg, "PAY-2026-12")
     hasil2 = tarik_komponen_finance(app.state.cfg, "PAY-2026-12")
-    assert hasil == hasil2 == {"komisi": 1, "pinjaman": 1, "karyawan_tidak_ada_di_periode": []}
+    assert hasil == hasil2 == {"komisi": 1, "pinjaman": 1, "karyawan_tidak_ada_di_periode": [],
+                               "belum_disediakan": []}
     n = db.satu("select count(*) as n from hrm.detail_payroll where ref_sumber_external in ('COM-000077','LOAN-0012')")
     assert n["n"] == 2
+
+
+def test_tarik_finance_endpoint_belum_ada_dihitung_nol(app, client, monkeypatch):
+    # Finance monorepo belum punya /commissions dan /employee-loans: 404 tidak boleh menghentikan payroll.
+    from core.errors import ApiError
+
+    def belum_ada(app, p):
+        raise ApiError(502, "PARTNER_ERROR", "FINANCE menolak: endpoint belum disediakan", {"partner_status": 404})
+
+    # Periode sendiri, supaya komisi PAY-2026-12 yang dipakai test_modul tidak ikut terhapus.
+    with db.transaksi() as conn:
+        conn.execute("insert into hrm.periode_payroll (kode_periode, periode_mulai, periode_akhir, "
+                     "tgl_bayar_rencana, dibuat_oleh_id) values ('PAY-2030-01','2029-12-21','2030-01-20',"
+                     "'2030-01-28','EMP-0003')")
+    monkeypatch.setattr("modules.payroll.finance.ambil_komisi", belum_ada)
+    monkeypatch.setattr("modules.payroll.finance.ambil_pinjaman", belum_ada)
+    from modules.payroll.finance import tarik_komponen_finance
+    try:
+        hasil = tarik_komponen_finance(app.state.cfg, "PAY-2030-01")
+    finally:
+        with db.transaksi() as conn:
+            conn.execute("delete from hrm.periode_payroll where kode_periode = 'PAY-2030-01'")
+    assert hasil["komisi"] == 0 and hasil["pinjaman"] == 0
+    assert hasil["belum_disediakan"] == ["komisi", "pinjaman"]
+
+
+def test_tarik_finance_galat_lain_tetap_dilaporkan(app, client, monkeypatch):
+    from core.errors import ApiError
+
+    def mati(app, p):
+        raise ApiError(503, "PARTNER_UNAVAILABLE", "Tunnel FINANCE sedang mati")
+
+    monkeypatch.setattr("modules.payroll.finance.ambil_komisi", mati)
+    from modules.payroll.finance import tarik_komponen_finance
+    with pytest.raises(ApiError):
+        tarik_komponen_finance(app.state.cfg, "PAY-2026-12")
 
 
 def test_worker_outbox_tetap_jalan_walau_gagal(monkeypatch):
