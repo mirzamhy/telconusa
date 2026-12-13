@@ -4,19 +4,20 @@
 
 /* ============ Token ============ */
 :root{
+  /* Teks dan warna status di atas surface-3 / latar chip lembut minimal 4.5:1 (WCAG AA). */
   color-scheme:light;
   --bg:#F3F5F9; --side:#FFFFFF; --surface:#FFFFFF; --surface-2:#F7F8FB; --surface-3:#EEF1F6;
   --line:#E6E9F0; --line-strong:#D7DCE5;
-  --text:#101828; --muted:#5B6476; --faint:#8790A2;
+  --text:#101828; --muted:#4C5362; --faint:#636D80;
   --primary:#1F5FD6; --primary-h:#1A52BA; --primary-ink:#FFFFFF; --primary-soft:#EBF2FE; --primary-line:#C9DAFB;
-  --ok:#0F9A5A; --ok-soft:#E6F6EE;
-  --warn:#B86E00; --warn-soft:#FEF3DF;
-  --bad:#D23A2E; --bad-soft:#FDECEA;
+  --ok:#0C7C49; --ok-soft:#E6F6EE;
+  --warn:#9C5E00; --warn-soft:#FEF3DF;
+  --bad:#C7362B; --bad-soft:#FDECEA;
   --leave:#7048D0; --leave-soft:#F1ECFC;
-  --sky:#0E8DB5; --sky-soft:#E3F4FA;
+  --sky:#0C7597; --sky-soft:#E3F4FA;
   --track:#EEF1F7;
   --c1:#1F5FD6; --c2:#5B8FF0; --c3:#A9C4F7;
-  --lane-1:#1F5FD6; --lane-2:#0E8DB5; --lane-3:#7048D0; --lane-4:#0F9A5A; --lane-5:#C2410C; --lane-6:#4F46E5;
+  --lane-1:#1F5FD6; --lane-2:#0D7EA2; --lane-3:#7048D0; --lane-4:#0D864F; --lane-5:#C2410C; --lane-6:#4F46E5;
   --e1:0 1px 2px rgba(16,24,40,.04);
   --e2:0 1px 2px rgba(16,24,40,.04);
   --e3:0 12px 32px rgba(16,24,40,.12),0 0 0 1px rgba(16,24,40,.05);
@@ -29,13 +30,13 @@
   color-scheme:dark;
   --bg:#0E1320; --side:#121827; --surface:#151B2A; --surface-2:#1A2133; --surface-3:#212A3E;
   --line:#252E42; --line-strong:#323C53;
-  --text:#EEF1F7; --muted:#A6AFC2; --faint:#7F889C;
+  --text:#EEF1F7; --muted:#A6AFC2; --faint:#9098A9;
   --primary:#6A9BF6; --primary-h:#86AEF8; --primary-ink:#0B1630; --primary-soft:#1C2A49; --primary-line:#2E4677;
   --ok:#3DCB88; --ok-soft:#14312A; --warn:#F2B44C; --warn-soft:#3A2D14;
   --bad:#F27A6F; --bad-soft:#3E1F1F; --leave:#AE92F5; --leave-soft:#2A2148;
   --sky:#5CC2E4; --sky-soft:#12313D; --track:#1F2738;
   --c1:#6A9BF6; --c2:#4B78CF; --c3:#33528F;
-  --lane-1:#3B6FD8; --lane-2:#1C8BAE; --lane-3:#7D5BD6; --lane-4:#1F9A63; --lane-5:#C2582A; --lane-6:#5B55E0;
+  --lane-1:#3B6FD8; --lane-2:#197E9E; --lane-3:#7D5BD6; --lane-4:#1B8555; --lane-5:#BE5629; --lane-6:#5B55E0;
   --e1:0 0 0 1px rgba(255,255,255,.02); --e2:0 0 0 1px rgba(255,255,255,.02);
   --e3:0 18px 48px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.06);
 }
@@ -235,7 +236,7 @@ button.item{border:0;background:transparent;font:inherit;text-align:left;cursor:
 .tgl-kotak span{font-size:11px;font-weight:600;color:var(--faint)}
 .tgl-kotak b{font-size:16px;font-weight:800;line-height:1.1}
 .tgl-kotak.kini{background:var(--primary);color:var(--primary-ink)}
-.tgl-kotak.kini span{color:inherit;opacity:.8}
+.tgl-kotak.kini span{color:inherit;opacity:.92}
 
 /* Tabel */
 .tbl-wrap{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;overflow-x:auto}
@@ -252,7 +253,8 @@ button.item{border:0;background:transparent;font:inherit;text-align:left;cursor:
 .who{display:flex;align-items:center;gap:10px}
 .who b{display:block;font-weight:700;font-size:13.5px;line-height:1.3}
 .who div>span{display:block;font-size:12px;color:var(--faint)}
-.redup td{opacity:.6}
+.redup td{color:var(--faint)}
+.redup .av{opacity:.6}
 .toolbar{display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap}
 .toolbar h2{margin-right:auto}
 .toolbar form{display:contents}
