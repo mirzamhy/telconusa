@@ -33,7 +33,7 @@
       </form>
       <div class="faint kecil mt-s">Rekening hanya dikirim ke Finance lewat GET /employees/{id}/payee. Event employee.* tidak membawa rekening atau gaji.</div>
       {% else %}
-      <div class="grid k4" style="gap:12px">
+      <div class="angka-grid">
         <div class="angka-kotak"><span>Jabatan</span><b>{{ kar.jabatan }}</b><small>{{ kar.departemen }}</small></div>
         <div class="angka-kotak"><span>Area</span><b>{{ kar.area or '–' }}</b></div>
         <div class="angka-kotak"><span>Atasan</span><b>{{ kar.atasan or '–' }}</b></div>

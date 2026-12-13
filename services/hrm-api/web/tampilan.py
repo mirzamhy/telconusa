@@ -216,7 +216,9 @@ def selisih(baru, lama, naik_baik=True):
     p = (baru - lama) / lama * 100
     arah = "naik" if p >= 0 else "turun"
     baik = (p >= 0) == naik_baik
-    return ("up" if baik else "down", _titik(f"{abs(p):.1f}") + "%", arah)
+    # Lonjakan besar (mis. periode lalu hanya berisi sedikit karyawan) lebih mudah dibaca sebagai kelipatan.
+    teks = f"{baru / lama:.0f}×" if p >= 900 else _titik(f"{abs(p):.1f}") + "%"
+    return ("up" if baik else "down", teks, arah)
 
 
 def durasi(menit):
@@ -236,8 +238,19 @@ def logo():
                   '<circle cx="12" cy="16" r="1.6" fill="currentColor" stroke="none"/></svg>')
 
 
+def _versi_aset():
+    """Penanda versi CSS/JS dari isi file, supaya browser mengambil ulang setelah deploy."""
+    import hashlib
+    h = hashlib.sha1()
+    for nama in ("app.css", "app.js", "wave.js"):
+        f = AKAR / "static" / nama
+        if f.exists():
+            h.update(f.read_bytes())
+    return h.hexdigest()[:10]
+
+
 templates.env.globals.update(
-    rupiah=rupiah, angka=angka, tgl=tgl, tgl_panjang=tgl_panjang, hari_singkat=hari_singkat, jam=jam,
+    versi_aset=_versi_aset(), rupiah=rupiah, angka=angka, tgl=tgl, tgl_panjang=tgl_panjang, hari_singkat=hari_singkat, jam=jam,
     salam=salam, inisial=inisial, lajur=lajur, status=status, ikon=ikon, logo=logo, nama_modul=nama_modul,
     grafik_batang=grafik_batang, donut=donut, jt=jt, selisih=selisih, durasi=durasi)
 

@@ -25,7 +25,7 @@
     <section class="card" id="payroll-{{ p.periode_payroll_id }}">
       <div class="card-h"><h2>Payroll {{ p.kode_periode }} · {{ tgl(p.periode_mulai) }}–{{ tgl(p.periode_akhir) }} {{ p.periode_akhir.year }}</h2><span class="sp"></span>
         <span class="faint kecil">bayar {{ tgl(p.tgl_bayar_rencana) }}</span>{{ k.pil_status(p.status_periode) }}</div>
-      <div class="grid k4" style="gap:12px">
+      <div class="angka-grid">
         {% for label, kunci in [('Gaji kotor', 'bruto'), ('Gaji bersih', 'bersih'), ('Iuran perusahaan', 'beban'), ('Biaya perusahaan', 'biaya')] %}
           {% set s = selisih(p.ringkas[kunci], p.lalu[kunci] if p.lalu else 0) %}
           <div class="angka-kotak"><span>{{ label }}</span><b>{{ rupiah(p.ringkas[kunci]) }}</b>

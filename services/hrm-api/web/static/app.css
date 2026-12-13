@@ -54,7 +54,7 @@ svg{flex:none}
 .mono,.code{font-family:var(--mono);font-size:12px;letter-spacing:-.01em}
 .code{color:var(--muted)}
 .muted{color:var(--muted)}.faint{color:var(--faint)}
-.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap;border:0}
 .kecil{font-size:12.5px}
 .mt{margin-top:20px}.mt-s{margin-top:12px}
 h1{font-size:20px;font-weight:700;letter-spacing:-.02em;line-height:1.2}
@@ -105,8 +105,8 @@ button.item{border:0;background:transparent;font:inherit;text-align:left;cursor:
 
 .main{min-width:0;display:flex;flex-direction:column}
 .top{height:76px;background:var(--surface);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:12px;padding:0 28px;position:sticky;top:0;z-index:10}
-.top-t{min-width:0;white-space:nowrap}
-.top-t .sub{overflow:hidden;text-overflow:ellipsis}
+.top-t{min-width:0;white-space:nowrap;flex:0 1 auto}
+.top-t h1,.top-t .sub{overflow:hidden;text-overflow:ellipsis}
 .top form{display:contents}
 .sp{flex:1}
 .searchbox{display:flex;align-items:center;gap:9px;width:clamp(200px,22vw,300px);height:42px;padding:0 10px 0 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);color:var(--faint);font-size:13.5px;white-space:nowrap;overflow:hidden;text-align:left}
@@ -129,7 +129,7 @@ button.item{border:0;background:transparent;font:inherit;text-align:left;cursor:
 .av.sm{width:30px;height:30px;font-size:11px}
 .av.lg{width:40px;height:40px;font-size:13.5px}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--e1);padding:20px;min-width:0}
-.card-h{display:flex;align-items:center;gap:10px;margin-bottom:16px;min-height:34px}
+.card-h{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;margin-bottom:16px;min-height:34px}
 .card-h .sp{flex:1}
 .tile{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;background:var(--surface-2);color:var(--muted);flex:none}
 .tile svg{width:16px;height:16px}
@@ -169,17 +169,31 @@ button.item{border:0;background:transparent;font:inherit;text-align:left;cursor:
 .rata-atas{align-items:start}
 
 /* KPI */
-.kpi{padding:18px 20px}
+.kpi{padding:18px 20px;container-type:inline-size}
 .kpi-h{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);font-weight:600}
 .kpi-h .lbl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kpi-h .inf{color:var(--faint);display:grid}
 .kpi-h .inf svg{width:13px;height:13px}
-.kpi-v{display:flex;align-items:center;gap:12px;margin-top:14px}
+.kpi-v{display:flex;align-items:center;flex-wrap:wrap;gap:10px 12px;margin-top:14px;min-width:0}
 .kpi-v .tile{width:36px;height:36px}
 .kpi-v b{font-size:27px;font-weight:800;letter-spacing:-.03em;line-height:1;white-space:nowrap}
 .kpi-v b small{font-size:14px;font-weight:600;color:var(--faint);margin-left:3px;letter-spacing:0}
 .kpi-v b.bad{color:var(--bad)}
-.kpi-v .tren{margin-left:auto}
+.kpi-v .tren{margin-left:auto;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.kpi-f span{min-width:0;overflow-wrap:anywhere}
+/* Kartu sempit (4 kolom di 1280px, 2 kolom di HP): ikon disembunyikan, angka mengecil, chip turun ke baris
+   sendiri di bawah angka (rata kiri), bukan menembus tepi kartu. */
+@container (max-width:300px){
+  .kpi-v{gap:8px}
+  .kpi-v .tile{display:none}
+  .kpi-v b{font-size:24px}
+  .kpi-v .tren{margin-left:0}
+}
+@container (max-width:190px){
+  .kpi-v b{font-size:21px}
+  .kpi-v b small{font-size:12px}
+  .kpi-f .meter,.kpi-f .segs{width:60px}
+}
 .kpi-f{display:flex;align-items:center;gap:10px;margin-top:14px;font-size:12px;color:var(--faint);font-weight:500;min-height:20px}
 .kpi-f .meter,.kpi-f .segs{max-width:100px;flex:none;width:100px}
 .tren{flex:none;display:inline-flex;align-items:center;gap:4px;height:24px;padding:0 9px;border-radius:99px;font-size:11.5px;font-weight:700;white-space:nowrap;background:var(--surface-3);color:var(--muted)}
@@ -224,7 +238,7 @@ button.item{border:0;background:transparent;font:inherit;text-align:left;cursor:
 .tgl-kotak.kini span{color:inherit;opacity:.8}
 
 /* Tabel */
-.tbl-wrap{border:1px solid var(--line);border-radius:12px;overflow:hidden;overflow-x:auto}
+.tbl-wrap{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;overflow-x:auto}
 .tbl{width:100%;border-collapse:collapse;font-size:13px}
 .tbl th{background:var(--surface-2);text-align:left;font-size:12px;font-weight:700;color:var(--muted);padding:11px 14px;white-space:nowrap;border-bottom:1px solid var(--line)}
 .tbl td{padding:12px 14px;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}
@@ -247,8 +261,9 @@ button.item{border:0;background:transparent;font:inherit;text-align:left;cursor:
 .cari svg{width:15px;height:15px}
 .cari input{border:0;outline:0;background:transparent;width:100%;font-size:13px;color:var(--text)}
 .pilihan{height:36px;border-radius:10px;border:1px solid var(--line);background:var(--surface);padding:0 10px;font-size:12.5px;font-weight:600;color:var(--muted)}
-.seg{display:inline-flex;padding:3px;border-radius:11px;background:var(--surface-2);border:1px solid var(--line)}
-.seg button,.seg a{height:30px;padding:0 12px;border-radius:8px;border:0;background:transparent;font-size:12.5px;font-weight:700;color:var(--muted);display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+.seg{display:inline-flex;padding:3px;border-radius:11px;background:var(--surface-2);border:1px solid var(--line);max-width:100%;overflow-x:auto;scrollbar-width:none;overscroll-behavior-x:contain}
+.seg::-webkit-scrollbar{display:none}
+.seg button,.seg a{flex:none;white-space:nowrap;height:30px;padding:0 12px;border-radius:8px;border:0;background:transparent;font-size:12.5px;font-weight:700;color:var(--muted);display:inline-flex;align-items:center;gap:6px;text-decoration:none}
 .seg [aria-pressed=true],.seg [aria-current=true]{background:var(--surface);color:var(--text);box-shadow:0 1px 2px rgba(16,24,40,.08),0 0 0 1px var(--line)}
 .seg .n{font-size:11px;color:var(--faint);font-weight:700}
 .kaki-tbl{display:flex;align-items:center;margin-top:14px;font-size:12.5px;color:var(--faint);font-weight:600}
@@ -264,14 +279,14 @@ button.item{border:0;background:transparent;font:inherit;text-align:left;cursor:
 .tip{position:absolute;background:var(--surface);border:1px solid var(--line);box-shadow:var(--e3);border-radius:10px;padding:8px 11px;font-size:12px;white-space:nowrap;pointer-events:none;z-index:2}
 .tip b{display:block;font-size:12.5px}
 .tip span{color:var(--muted);font-weight:500}
-.donut-wrap{display:flex;align-items:center;gap:22px}
+.donut-wrap{display:flex;align-items:center;flex-wrap:wrap;justify-content:center;gap:18px 22px}
 .donut{position:relative;flex:none}
 .donut svg{transform:rotate(-90deg)}
 .donut .mid{position:absolute;inset:0;display:grid;place-items:center;text-align:center;align-content:center}
 .donut .mid span{display:block;font-size:12px;color:var(--faint);font-weight:600}
 .donut .mid b{display:block;font-size:26px;font-weight:800;letter-spacing:-.03em;line-height:1.1}
 .donut .mid b.kecil{font-size:19px}
-.dleg{display:grid;gap:10px;flex:1;min-width:0}
+.dleg{display:grid;gap:10px;flex:1 1 190px;min-width:0}
 .dleg div{display:flex;align-items:center;gap:9px;font-size:13px;font-weight:600}
 .dleg div::before{content:"";width:9px;height:9px;border-radius:3px;background:var(--c);flex:none}
 .dleg div b{margin-left:auto;font-weight:800}
@@ -279,10 +294,10 @@ button.item{border:0;background:transparent;font:inherit;text-align:left;cursor:
 .hbar .meter{height:10px}
 .hbar b{text-align:right;font-weight:800}
 .hbar b small{color:var(--faint);font-weight:600}
-.pot{display:grid;grid-template-columns:170px 1fr 96px;align-items:center;gap:14px;padding:7px 0;font-size:13px}
+.pot{display:grid;grid-template-columns:minmax(0,170px) minmax(48px,1fr) max-content;align-items:center;gap:14px;padding:7px 0;font-size:13px}
 .pot span{font-weight:600}
 .pot small{display:block;font-size:11.5px;color:var(--faint);font-weight:500}
-.pot b{text-align:right}
+.pot b{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .kv{display:flex;justify-content:space-between;gap:12px;font-size:13px;padding:8px 0;border-top:1px dashed var(--line)}
 .kv span{color:var(--muted);font-weight:500}
 .kv b{font-weight:700}
@@ -290,9 +305,14 @@ button.item{border:0;background:transparent;font:inherit;text-align:left;cursor:
 .stack{display:flex;height:12px;border-radius:99px;overflow:hidden;gap:2px;margin:6px 0 14px}
 .stack i{display:block;height:100%}
 .uang{font-size:28px;font-weight:800;letter-spacing:-.03em;margin:2px 0 12px}
-.angka-kotak{background:var(--surface-2);border-radius:12px;padding:12px 14px;min-width:0}
+.angka-kotak{background:var(--surface-2);border-radius:12px;padding:12px 14px;min-width:0;container-type:inline-size}
+/* Deret kotak angka: turun ke 2 kolom sendiri kalau kartunya sempit, bukan menumpuk nominal. */
+.angka-grid{display:grid;gap:12px;grid-template-columns:repeat(4,minmax(0,1fr))}
+.card:has(> .angka-grid){container-type:inline-size}
+@container (max-width:720px){.angka-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@container (max-width:270px){.angka-grid{grid-template-columns:minmax(0,1fr)}}
 .angka-kotak span{display:block;font-size:12px;color:var(--faint);font-weight:600}
-.angka-kotak b{display:block;font-size:17px;font-weight:800;letter-spacing:-.02em}
+.angka-kotak b{display:block;font-size:clamp(14px,12cqi,17px);font-weight:800;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .angka-kotak small{display:block;font-size:11.5px;color:var(--faint);font-weight:500}
 
 /* Absen hari ini */
@@ -310,7 +330,7 @@ button.item{border:0;background:transparent;font:inherit;text-align:left;cursor:
 .note.galat{background:var(--bad-soft);color:var(--bad)}
 
 /* Tahap payroll */
-.steps{display:grid;grid-template-columns:repeat(5,1fr)}
+.steps{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
 .step{position:relative;padding-right:12px;list-style:none}
 .step .bul{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:var(--surface-3);color:var(--faint);font-weight:800;font-size:12.5px;position:relative;z-index:1;border:4px solid var(--surface)}
 .step .bul svg{width:13px;height:13px}
@@ -320,6 +340,14 @@ button.item{border:0;background:transparent;font:inherit;text-align:left;cursor:
 .step.now .bul{background:var(--primary);color:var(--primary-ink);box-shadow:0 0 0 4px var(--primary-soft)}
 .step b{display:block;font-size:13.5px;margin-top:10px}
 .step span{font-size:12px;color:var(--faint);font-weight:500}
+/* HP: alur payroll ditumpuk vertikal, garis penghubung turun di bawah bulatan. */
+@media (max-width:640px){
+  .steps{grid-template-columns:1fr;gap:14px}
+  .step{display:grid;grid-template-columns:30px minmax(0,1fr);column-gap:12px;padding-right:0}
+  .step .bul{grid-row:span 2}
+  .step b{margin-top:4px}
+  .step::after{left:13.5px;right:auto;top:30px;width:3px;height:calc(100% - 16px)}
+}
 
 /* Jadwal tim */
 .tl{display:grid;grid-template-columns:150px repeat(var(--hari,5),minmax(0,1fr));border:1px solid var(--line);border-radius:12px;overflow:hidden}
@@ -572,6 +600,7 @@ details.lipat summary span{margin-left:auto;font-weight:500;font-size:12px}
 .cek li{display:flex;gap:9px;align-items:flex-start;color:var(--faint)}
 .cek li svg{width:15px;height:15px;flex:none;margin-top:1px}
 .cek li.ada{color:var(--ok)}
+.cek li{min-width:0}
 .cek li span{display:grid;gap:1px;min-width:0}
 .cek code{font-family:var(--mono);font-size:11.5px;color:var(--text);overflow-wrap:anywhere}
 .cek small{font-size:11.5px;color:var(--faint)}
@@ -580,6 +609,7 @@ details.lipat summary span{margin-left:auto;font-weight:500;font-size:12px}
 .kontrak dd{margin:0;color:var(--faint);font-family:var(--mono);font-size:11.5px;overflow-wrap:anywhere}
 .koneksi .aksi{margin-top:auto;padding-top:14px}
 @media (max-width:1280px){.g-3:has(.koneksi){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:900px){.g-3:has(.koneksi){grid-template-columns:minmax(0,1fr)}}
 /* KPI bulanan dan linimasa kerja */
 .kotak-auto{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
 .angka-kotak.sorot{background:var(--primary-soft);box-shadow:inset 0 0 0 1px var(--primary-line)}
@@ -613,4 +643,7 @@ details.lipat summary span{margin-left:auto;font-weight:500;font-size:12px}
 .lini-e.masuk .lini-judul b,.lini-e.pulang .lini-judul b{font-weight:600;color:var(--muted)}
 .kpi-skor{display:inline-flex;min-width:44px;justify-content:center;padding:2px 8px;border-radius:99px;font-weight:800;font-variant-numeric:tabular-nums}
 .kpi-skor.ok{background:var(--ok-soft);color:var(--ok)}.kpi-skor.warn{background:var(--warn-soft);color:var(--warn)}.kpi-skor.bad{background:var(--bad-soft);color:var(--bad)}
+/* HP: judul halaman diberi ruang; nama pengguna cukup diwakili avatar. */
+@media (max-width:640px){.top{gap:8px}.top .vsep,.top .me-t{display:none}.top-t{flex:1 1 auto}.top-t h1{font-size:18px}}
+@container (max-width:300px){.kpi-h .lbl{white-space:normal;overflow:visible}}
 @media (max-width:640px){.periode-nav .ghost{font-size:0;gap:0;padding:0 10px}.periode-nav .ghost svg{width:16px;height:16px}.periode-nav .ghost.kosong{min-width:38px}.lini-hari{grid-template-columns:40px 1fr;gap:10px}}

@@ -23,7 +23,7 @@
   <section class="card" aria-labelledby="h-pay">
     {% if periode %}
     <div class="card-h"><h2 id="h-pay">Payroll {{ periode.kode_periode }}{{ ' siap disetujui' if siap else '' }}</h2><span class="sp"></span>{{ k.pil_status(periode.status_periode) }}</div>
-    <div class="grid k4" style="gap:12px">
+    <div class="angka-grid">
       <div class="angka-kotak"><span>Gaji kotor</span><b>{{ rupiah(ringkas.bruto) }}</b><small>{% set s = selisih(ringkas.bruto, lalu.bruto if lalu else 0) %}{{ (s[2] == 'naik' and '+' or '−') ~ s[1] ~ ' dari ' ~ tgl(sebelum.periode_akhir).split(' ')[1] if s else 'periode pertama' }}</small></div>
       <div class="angka-kotak"><span>Gaji bersih</span><b>{{ rupiah(ringkas.bersih) }}</b><small>{% set s = selisih(ringkas.bersih, lalu.bersih if lalu else 0) %}{{ (s[2] == 'naik' and '+' or '−') ~ s[1] ~ ' dari ' ~ tgl(sebelum.periode_akhir).split(' ')[1] if s else 'periode pertama' }}</small></div>
       <div class="angka-kotak"><span>Iuran perusahaan</span><b>{{ rupiah(ringkas.beban) }}</b><small>BPJS, JKK, JKM</small></div>
