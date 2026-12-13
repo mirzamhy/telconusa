@@ -219,16 +219,20 @@ def status_modul(app):
 
 
 def alamat_publik(cfg):
-    """Alamat ngrok HRM yang sedang aktif, dibaca dari API lokal agen ngrok (NGROK_API_URL)."""
+    """Alamat publik HRM. PUBLIC_URL (domain tetap di VPS) dipakai apa adanya; selain itu alamat ngrok
+    yang sedang aktif, dibaca dari API lokal agen ngrok (NGROK_API_URL)."""
+    vps = cfg.get("SERVER_LOKASI") == "vps"
+    if cfg.get("PUBLIC_URL"):
+        return {"url": cfg["PUBLIC_URL"], "aktif": True, "vps": vps, "lewat": "domain"}
     try:
         r = requests.get(f"{cfg.get('NGROK_API_URL') or 'http://127.0.0.1:4040'}/api/tunnels", timeout=1)
         for t in r.json().get("tunnels", []):
             if t.get("public_url", "").startswith("https://"):
-                return {"url": t["public_url"], "aktif": True}
+                return {"url": t["public_url"], "aktif": True, "vps": vps, "lewat": "ngrok"}
     except (requests.RequestException, ValueError):
         pass
     domain = cfg.get("NGROK_DOMAIN")
-    return {"url": f"https://{domain}" if domain else None, "aktif": False}
+    return {"url": f"https://{domain}" if domain else None, "aktif": False, "vps": vps, "lewat": "ngrok"}
 
 
 def kirim_event_uji(cfg, m):

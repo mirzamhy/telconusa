@@ -1,0 +1,30 @@
+# API + dashboard HRM TelcoNusa di VPS. Dipasang oleh deploy/setup-vps.sh.
+# Hanya mendengarkan di 127.0.0.1:8002; dari internet dicapai lewat hrm-ngrok (atau Caddy).
+[Unit]
+Description=HRM TelcoNusa (FastAPI, 127.0.0.1:8002)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=hrm
+Group=hrm
+WorkingDirectory=/opt/hrm/repo/services/hrm-api
+EnvironmentFile=/etc/hrm/hrm.env
+Environment=PYTHONUNBUFFERED=1
+# Sama dengan CMD di Dockerfile: pastikan akun demo dan akun mitra ada, lalu nyalakan API.
+ExecStartPre=/opt/hrm/venv/bin/python cli.py akun-demo
+ExecStartPre=/opt/hrm/venv/bin/python cli.py akun-mitra
+ExecStart=/opt/hrm/venv/bin/uvicorn main:create_app --factory --host 127.0.0.1 --port 8002 --proxy-headers --forwarded-allow-ips 127.0.0.1
+Restart=always
+RestartSec=5
+# VPS ini juga dipakai layanan lain: batasi memori dan jangan beri akses ke folder home siapa pun.
+MemoryMax=450M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/opt/hrm
+
+[Install]
+WantedBy=multi-user.target

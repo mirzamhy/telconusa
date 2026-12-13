@@ -21,6 +21,11 @@ def muat_config():
         "NGROK_DOMAIN": (os.getenv("NGROK_DOMAIN") or "").strip().removeprefix("https://").rstrip("/") or None,
         # API lokal agen ngrok. Di Docker agennya container terpisah (http://ngrok:4040).
         "NGROK_API_URL": (os.getenv("NGROK_API_URL") or "http://127.0.0.1:4040").rstrip("/"),
+        # Alamat publik tetap tanpa ngrok (mis. https://hrm.domain-kalian.id lewat Caddy di VPS).
+        # Kalau diisi, halaman Koneksi memakai alamat ini dan tidak membaca agen ngrok.
+        "PUBLIC_URL": (os.getenv("PUBLIC_URL") or "").strip().rstrip("/") or None,
+        # Tempat HRM berjalan, ditampilkan di halaman Koneksi: "laptop" (default) atau "vps".
+        "SERVER_LOKASI": (os.getenv("SERVER_LOKASI") or "laptop").strip().lower(),
         "DB_POOL_MAX": int(os.getenv("DB_POOL_MAX", "5")),
         "JWT_SECRET": os.environ["JWT_SECRET"],
         "JWT_MENIT": int(os.getenv("JWT_MENIT", "60")),

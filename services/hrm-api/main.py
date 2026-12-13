@@ -41,7 +41,10 @@ async def jalankan_outbox(cfg):
         await asyncio.sleep(cfg.get("OUTBOX_JEDA_DETIK", 10))
 
 
-ORIGIN_NGROK = r"https://[a-z0-9-]+\.(ngrok-free\.(app|dev)|ngrok\.(app|dev|io))"
+# Alamat publik web kelompok lain: tunnel ngrok/Cloudflare, atau VPS dengan domain *.sslip.io / *.nip.io.
+# Domain sendiri (mis. https://crm.kelompok3.id) ditambahkan lewat CORS_ORIGINS.
+ORIGIN_NGROK = (r"https://[a-z0-9.-]+\.(ngrok-free\.(app|dev)|ngrok\.(app|dev|io)|trycloudflare\.com"
+                r"|sslip\.io|nip\.io)")
 
 
 def create_app(cfg=None):
