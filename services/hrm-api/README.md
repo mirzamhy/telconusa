@@ -1,5 +1,9 @@
 # API HRM TelkoNusa (FastAPI + Supabase + ngrok)
 
+> **Sekarang HRM berjalan 24 jam di VPS**, bukan di laptop. Cara memasang, memperbarui, dan melihat log ada di
+> [`deploy/README.md`](deploy/README.md). Bagian di bawah ini (jalankan.ps1 di laptop) berasal dari repo lama
+> `hrm-iak` dan hanya relevan untuk sejarahnya.
+
 Kerangka API yang menghubungkan HRM dengan CRM, SCM, dan Finance sesuai Blueprint Integrasi.
 Penjelasan untuk kelompok lain ada di `../Dokumen/Rancangan Integrasi HRM.pdf` (ringkas) dan
 `../Dokumen/Panduan Integrasi HRM.pdf` (rinci).

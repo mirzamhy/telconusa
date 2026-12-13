@@ -19,8 +19,6 @@ param(
     [switch]$Ngrok
 )
 $ErrorActionPreference = 'Stop'
-# Skrip dikirim ke VPS lewat pipa: pakai UTF-8 tanpa BOM, bukan ASCII bawaan PowerShell 5.1.
-$OutputEncoding = New-Object Text.UTF8Encoding $false
 $repo = Resolve-Path (Join-Path $PSScriptRoot '..\..\..')
 
 function Baca-Env {
@@ -92,8 +90,9 @@ echo "hrm.env: `$(grep -c = /etc/hrm/hrm.env) variabel, ngrok.yml siap"
 }
 
 function Kirim-Skrip([string]$Skrip, [switch]$Sudo, [string]$Arg = '') {
-    $cmd = if ($Sudo) { "sudo bash -s -- $Arg" } else { "bash -s -- $Arg" }
-    ($Skrip -replace "`r", '') | ssh $Server $cmd
+    # PowerShell bisa menyisipkan BOM dan CRLF di pipa ke ssh; dibuang dulu di VPS sebelum masuk bash.
+    $bash = if ($Sudo) { "sudo bash -s -- $Arg" } else { "bash -s -- $Arg" }
+    $Skrip | ssh $Server "tr -d '\r' | sed '1s/^\xef\xbb\xbf//' | $bash"
     if ($LASTEXITCODE) { throw "Perintah di VPS gagal (exit $LASTEXITCODE)" }
 }
 
