@@ -12,16 +12,50 @@ const ROLE_LABELS: Record<string, string> = {
   DIRECTOR: "Direktur Utama",
 };
 
+const DEMO_PASSWORD = process.env.NEXT_PUBLIC_DEMO_PASSWORD || "";
+
 const DEMO_ACCOUNTS = [
-  { name: "Maya", role: "Manajer Keuangan", email: "maya@telkonusa.test", badge: "FINANCE_MANAGER" },
-  { name: "Fajar", role: "Staf AP", email: "fajar@telkonusa.test", badge: "AP_STAFF" },
-  { name: "Hendra", role: "Direktur Utama", email: "hendra@telkonusa.test", badge: "DIRECTOR" },
+  {
+    name: "Maya Anggraini",
+    role: "Manajer Keuangan",
+    email: "maya@telkonusa.test",
+    badge: "FINANCE_MANAGER",
+    scope: "Akses penuh AR, AP, Approval & Tutup Buku",
+  },
+  {
+    name: "Eko Wibowo",
+    role: "Staf AR",
+    email: "eko@telkonusa.test",
+    badge: "AR_STAFF",
+    scope: "Kirim Invoice & Konfirmasi Bayar AR",
+  },
+  {
+    name: "Fajar Nugroho",
+    role: "Staf AP",
+    email: "fajar@telkonusa.test",
+    badge: "AP_STAFF",
+    scope: "Bayar Vendor Bill (3-Way Match)",
+  },
+  {
+    name: "Citra Melati",
+    role: "Akuntan",
+    email: "citra@telkonusa.test",
+    badge: "ACCOUNTANT",
+    scope: "Laporan & Lock/Unlock Fiscal Period",
+  },
+  {
+    name: "Hendra Wijaya",
+    role: "Direktur Utama",
+    email: "hendra@telkonusa.test",
+    badge: "DIRECTOR",
+    scope: "Approval PO/Payroll, Tutup Buku & Endpoints",
+  },
 ];
 
 export default function FinanceLoginPage() {
   const router = useRouter();
   const [email, setEmail] = useState("maya@telkonusa.test");
-  const [password, setPassword] = useState("");
+  const [password, setPassword] = useState(DEMO_PASSWORD);
   const [showPw, setShowPw] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -147,24 +181,35 @@ export default function FinanceLoginPage() {
 
           <div className="mt-6 border-t border-[#E6E9F0] pt-5">
             <div className="mb-2.5 text-[11px] font-semibold text-slate-400">
-              Akun demo — klik untuk isi email
+              {DEMO_PASSWORD
+                ? "Akun demo (5 role) — klik untuk isi email & password"
+                : "Akun demo (5 role) — klik untuk isi email"}
             </div>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
               {DEMO_ACCOUNTS.map((acc) => {
                 const active = email === acc.email;
                 return (
                   <button
                     key={acc.email}
                     type="button"
-                    onClick={() => setEmail(acc.email)}
-                    className={`rounded-xl border px-3 py-2 text-left transition cursor-pointer ${
+                    onClick={() => {
+                      setEmail(acc.email);
+                      if (DEMO_PASSWORD) setPassword(DEMO_PASSWORD);
+                    }}
+                    className={`rounded-xl border px-3 py-2 text-left transition cursor-pointer last:sm:col-span-2 ${
                       active
                         ? "border-[#E11D2E] bg-rose-50/70 text-slate-900"
                         : "border-[#E6E9F0] bg-[#F7F8FB] text-slate-700 hover:border-slate-300 hover:bg-white"
                     }`}
                   >
-                    <div className="text-xs font-bold">{acc.name}</div>
-                    <div className="text-[11px] text-slate-500">{acc.role}</div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold truncate">{acc.name}</span>
+                      <span className="shrink-0 rounded-md bg-white/80 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 ring-1 ring-slate-200/80">
+                        {acc.role}
+                      </span>
+                    </div>
+                    <div className="mt-0.5 font-mono-num text-[10.5px] text-slate-500">{acc.email}</div>
+                    <div className="mt-0.5 text-[10.5px] text-slate-500">{acc.scope}</div>
                   </button>
                 );
               })}
