@@ -73,13 +73,12 @@ def create_app(cfg=None):
     # Web kelompok lain (crm-web, scm-web, finance-web di monorepo TelcoNusa) memanggil login HRM langsung
     # dari browser dengan token Bearer. Cookie tidak diizinkan lintas origin, jadi sesi dashboard tetap aman.
     from fastapi.middleware.cors import CORSMiddleware
-    # Web kelompok lain yang dibuka lewat ngrok (https://xxx.ngrok-free.app/.dev) juga diterima walau
-    # CORS_ORIGINS hanya berisi localhost, karena alamat ngrok tiap tim berbeda dan bisa berganti.
+    # Bawaan: semua origin boleh (CORS_ORIGINS kosong atau "*"). Kalau CORS_ORIGINS diisi daftar alamat,
+    # hanya alamat itu plus web tim lain lewat ngrok/Cloudflare/sslip yang diterima.
     origins = cfg.get("CORS_ORIGINS") or ["*"]
     app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=False,
                        allow_origin_regex=None if origins == ["*"] else ORIGIN_NGROK,
-                       allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
-                       allow_headers=["Authorization", "Content-Type", "X-Correlation-Id", "ngrok-skip-browser-warning"])
+                       allow_methods=["*"], allow_headers=["*"])
 
     from integrasi_api.router import router as api_v1
 

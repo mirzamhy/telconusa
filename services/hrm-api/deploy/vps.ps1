@@ -52,7 +52,7 @@ function Kirim-Env {
         NGROK_API_URL         = 'http://127.0.0.1:4040'
         PUBLIC_URL            = $e.HRM_PUBLIC_URL
         SERVER_LOKASI         = 'vps'
-        CORS_ORIGINS          = 'http://localhost:3000,http://localhost:3001,http://localhost:3002,http://localhost:3003,http://localhost:3004,http://127.0.0.1:3000,http://127.0.0.1:3001,http://127.0.0.1:3002,http://127.0.0.1:3003,http://127.0.0.1:3004'
+        CORS_ORIGINS          = '*'
     }
     foreach ($m in 'CRM', 'SCM', 'FINANCE') {
         foreach ($p in 'CLIENT_SECRET', 'WEBHOOK_SECRET', 'HRM_CLIENT_SECRET_DI', 'KONTRAK') {
