@@ -27,11 +27,13 @@ _HOST_LOKAL = {"localhost", "127.0.0.1", "::1"}
 
 
 def _password_demo(request):
-    """Password demo hanya dikirim ke browser yang membuka dashboard langsung di laptop ini.
-    Lewat alamat publik (ngrok) Host-nya domain ngrok, jadi password tidak ikut terkirim."""
-    if request.url.hostname not in _HOST_LOKAL:
+    """Password demo dikirim ke browser yang membuka dashboard langsung di laptop ini.
+    Lewat alamat publik (ngrok) hanya bila DEMO_PASSWORD_PUBLIK=1, karena siapa pun yang
+    punya tautannya jadi bisa masuk sebagai akun demo mana saja."""
+    cfg = request.app.state.cfg
+    if request.url.hostname not in _HOST_LOKAL and not cfg.get("DEMO_PASSWORD_PUBLIK"):
         return None
-    return request.app.state.cfg.get("DEMO_PASSWORD")
+    return cfg.get("DEMO_PASSWORD")
 
 
 def _demo(request):

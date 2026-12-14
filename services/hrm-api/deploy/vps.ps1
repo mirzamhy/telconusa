@@ -46,6 +46,7 @@ function Kirim-Env {
         DEMO_PASSWORD         = $e.HRM_DEMO_PASSWORD
         DEMO                  = $(if ($e.DEMO) { $e.DEMO } else { '0' })
         HARI_DEMO             = $e.HARI_DEMO
+        DEMO_PASSWORD_PUBLIK  = $(if ($e.DEMO_PASSWORD_PUBLIK) { $e.DEMO_PASSWORD_PUBLIK } else { '0' })
         OUTBOX_OTOMATIS       = '1'
         NGROK_DOMAIN          = $e.NGROK_DOMAIN
         NGROK_API_URL         = 'http://127.0.0.1:4040'

@@ -56,6 +56,8 @@ def muat_config():
         # DEMO=1 menampilkan daftar akun demo di halaman masuk.
         "DEMO": os.getenv("DEMO", "0") == "1",
         "DEMO_PASSWORD": os.getenv("DEMO_PASSWORD") or None,
+        # DEMO_PASSWORD_PUBLIK=1: tombol akun demo juga mengisi password saat dibuka lewat ngrok.
+        "DEMO_PASSWORD_PUBLIK": os.getenv("DEMO_PASSWORD_PUBLIK", "0") == "1",
     }
     if len(cfg["JWT_SECRET"]) < 32:
         raise RuntimeError("JWT_SECRET minimal 32 karakter")

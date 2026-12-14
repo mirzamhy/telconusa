@@ -57,6 +57,16 @@ def test_password_demo_hanya_untuk_localhost(client):
     assert 'data-isi-username="sari"' in publik
 
 
+def test_password_demo_publik_bila_dinyalakan(client):
+    """DEMO_PASSWORD_PUBLIK=1 membuat tombol akun demo mengisi password juga lewat ngrok."""
+    client.app.state.cfg["DEMO_PASSWORD_PUBLIK"] = True
+    try:
+        publik = client.get("/masuk", headers={"host": "contoh.ngrok-free.dev"}).text
+    finally:
+        client.app.state.cfg["DEMO_PASSWORD_PUBLIK"] = False
+    assert 'data-isi-password="' + PW + '"' in publik and "klik untuk masuk" in publik
+
+
 def test_login_salah_pesannya_sama(client):
     r1 = masuk(client, "rina", "salah-sekali")
     r2 = masuk(client, "tidak-ada", "salah-sekali")
