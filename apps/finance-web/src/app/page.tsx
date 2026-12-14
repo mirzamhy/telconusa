@@ -831,24 +831,27 @@ export default function FinanceAccountingSuitePage() {
                   className="rounded-2xl border border-[#E6E9F0] bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition hover:border-[#D5DBE6]"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-[#5B6476]">{k.label}</span>
-                    <span className="rounded-full bg-[#F7F8FB] px-2 py-0.5 font-mono-num text-[11px] font-semibold text-[#5B6476]">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className={`grid h-7 w-7 shrink-0 place-items-center rounded-lg ${k.tile}`}>
+                        <Icon className="h-4 w-4" />
+                      </div>
+                      <span className="truncate text-xs font-semibold text-[#5B6476]">{k.label}</span>
+                    </div>
+                    <span className="shrink-0 rounded-full bg-[#F7F8FB] px-2 py-0.5 font-mono-num text-[11px] font-semibold text-[#5B6476]">
                       {k.pill}
                     </span>
                   </div>
-                  <div className="mt-3.5 flex items-center gap-3">
-                    <div className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${k.tile}`}>
-                      <Icon className="h-5 w-5" />
-                    </div>
-                    <div className="min-w-0 font-mono-num text-xl font-extrabold tracking-tight text-slate-900 truncate">
-                      {loading && !data ? (
-                        <span className="inline-block h-6 w-28 animate-pulse rounded-lg bg-slate-100" />
-                      ) : (
-                        k.val
-                      )}
-                    </div>
+                  <div
+                    title={k.val}
+                    className="mt-3 font-mono-num text-[17px] xl:text-[18px] 2xl:text-xl font-extrabold tracking-tight text-slate-900 whitespace-nowrap"
+                  >
+                    {loading && !data ? (
+                      <span className="inline-block h-6 w-28 animate-pulse rounded-lg bg-slate-100" />
+                    ) : (
+                      k.val
+                    )}
                   </div>
-                  <div className="mt-3 text-[11.5px] text-[#8790A2]">{k.sub}</div>
+                  <div className="mt-2.5 text-[11.5px] text-[#8790A2]">{k.sub}</div>
                 </div>
               );
             })}
