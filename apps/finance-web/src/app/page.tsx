@@ -7,9 +7,11 @@ import {
   IconBook,
   IconCheck,
   IconChevronDown,
+  IconCopy,
+  IconDownload,
+  IconEye,
   IconLink,
   IconLock,
-  IconLogout,
   IconMenu,
   IconOverview,
   IconPanelLeft,
@@ -18,6 +20,8 @@ import {
   IconRefresh,
   IconScale,
   IconSearch,
+  IconShield,
+  IconSwitch,
   IconTrendingDown,
   IconTrendingUp,
   IconUnlock,
@@ -26,6 +30,9 @@ import {
   IconX,
 } from "@/components/Icons";
 import { ConfirmPaymentModal } from "@/components/ConfirmPaymentModal";
+import { FinancialStatements } from "@/components/FinancialStatements";
+import { InvoiceDetailModal } from "@/components/InvoiceDetailModal";
+import { ExpenseCompositionCard, MonthlyPerformanceCard } from "@/components/MonthlyCharts";
 import { RejectModal } from "@/components/RejectModal";
 import { StatusPill } from "@/components/StatusPill";
 import { ToastStack, type ToastItem } from "@/components/Toast";
@@ -105,9 +112,10 @@ export default function FinanceAccountingSuitePage() {
   const [tab, setTab] = useState<FinModule>("overview");
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [expandedJe, setExpandedJe] = useState<string | null>(null);
+  const [expandedMap, setExpandedMap] = useState<Record<string, boolean>>({});
   const [rejectingRunId, setRejectingRunId] = useState<string | null>(null);
   const [confirmingInvoice, setConfirmingInvoice] = useState<any | null>(null);
+  const [detailInvoice, setDetailInvoice] = useState<any | null>(null);
 
   // Filters & search
   const [tbFilter, setTbFilter] = useState<string>("ALL");
@@ -115,8 +123,10 @@ export default function FinanceAccountingSuitePage() {
   const [arFilter, setArFilter] = useState<string>("ALL");
   const [arPeriod, setArPeriod] = useState<string>("ALL");
   const [arSearch, setArSearch] = useState("");
+  const [apFilter, setApFilter] = useState<string>("ALL");
   const [apSearch, setApSearch] = useState("");
   const [glPeriod, setGlPeriod] = useState<string>("ALL");
+  const [glSource, setGlSource] = useState<string>("ALL");
   const [glSearch, setGlSearch] = useState("");
 
   // Budget simulator
@@ -151,7 +161,9 @@ export default function FinanceAccountingSuitePage() {
         const json = await res.json();
         setData(json);
         if (json?.journals?.length) {
-          setExpandedJe((prev) => prev ?? json.journals[0].journal_no);
+          setExpandedMap((prev) =>
+            Object.keys(prev).length > 0 ? prev : { [json.journals[0].journal_no]: true }
+          );
         }
       }
 
@@ -359,24 +371,85 @@ export default function FinanceAccountingSuitePage() {
     }
   }
 
-  function exportTrialBalanceCsv() {
-    const rows = data?.trial_balance?.accounts || [];
-    if (!rows.length) return;
-    const header = ["Kode Akun", "Nama Akun", "Tipe", "Debit", "Kredit"];
-    const lines = [
-      header.join(","),
-      ...rows.map((a: any) =>
-        [a.account_code, `"${String(a.account_name).replace(/"/g, '""')}"`, a.account_type, a.debit || 0, a.credit || 0].join(",")
-      ),
-    ];
+  function downloadCsv(filename: string, header: string[], rows: (string | number)[][]) {
+    const csvCell = (val: string | number) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+    const lines = [header.join(","), ...rows.map((r) => r.map(csvCell).join(","))];
     const blob = new Blob([lines.join("\n")], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `neraca-saldo-telconusa-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = filename;
     a.click();
     URL.revokeObjectURL(url);
+  }
+
+  function exportTrialBalanceCsv() {
+    const rows = data?.trial_balance?.accounts || [];
+    if (!rows.length) return;
+    downloadCsv(
+      `neraca-saldo-telconusa-${new Date().toISOString().slice(0, 10)}.csv`,
+      ["Kode Akun", "Nama Akun", "Tipe", "Debit", "Kredit"],
+      rows.map((a: any) => [a.account_code, a.account_name, a.account_type, a.debit || 0, a.credit || 0])
+    );
     pushToast("Trial Balance berhasil di-export ke CSV.", "info");
+  }
+
+  function exportInvoicesCsv() {
+    if (!filteredInvoices.length) return;
+    downloadCsv(
+      `invoices-ar-telconusa-${new Date().toISOString().slice(0, 10)}.csv`,
+      ["Invoice No", "Periode", "Order No", "Customer", "VA", "Subtotal", "PPN", "Total", "Paid", "Status"],
+      filteredInvoices.map((inv: any) => [
+        inv.invoice_no,
+        inv.billing_period,
+        inv.order_no,
+        inv.customer_name,
+        inv.virtual_account,
+        inv.subtotal || 0,
+        inv.tax_amount || 0,
+        inv.total || 0,
+        inv.paid_amount || 0,
+        inv.status,
+      ])
+    );
+    pushToast(`${filteredInvoices.length} invoice berhasil di-export ke CSV.`, "info");
+  }
+
+  function exportJournalsCsv() {
+    if (!filteredJournals.length) return;
+    const flatRows: (string | number)[][] = [];
+    for (const j of filteredJournals) {
+      for (const ln of j.lines || []) {
+        flatRows.push([
+          j.journal_no,
+          j.entry_date,
+          j.period_code,
+          j.rule_code,
+          j.source_type,
+          j.source_id,
+          j.description,
+          ln.account_code,
+          ln.account_name,
+          ln.debit || 0,
+          ln.credit || 0,
+        ]);
+      }
+    }
+    downloadCsv(
+      `general-ledger-telconusa-${new Date().toISOString().slice(0, 10)}.csv`,
+      ["Journal No", "Tanggal", "Periode", "Rule", "Source Type", "Source ID", "Keterangan", "Akun", "Nama Akun", "Debit", "Kredit"],
+      flatRows
+    );
+    pushToast(`${filteredJournals.length} jurnal berhasil di-export ke CSV.`, "info");
+  }
+
+  async function copyVa(va: string) {
+    try {
+      await navigator.clipboard?.writeText(va);
+      pushToast(`Nomor VA ${va} disalin ke clipboard.`, "info");
+    } catch {
+      pushToast(`Nomor VA: ${va}`, "info");
+    }
   }
 
   async function payVendorBill(billNo: string) {
@@ -445,27 +518,18 @@ export default function FinanceAccountingSuitePage() {
   );
   const apActionCount = pendingPayroll.length + pendingPos.length + openVendorBillsCount;
 
-  const filteredTrialBalance = useMemo(() => {
-    const q = tbSearch.trim().toLowerCase();
-    return (data?.trial_balance?.accounts || []).filter((a: any) => {
-      if (tbFilter !== "ALL" && a.account_type !== tbFilter) return false;
-      if (!q) return true;
-      return (
-        String(a.account_code).toLowerCase().includes(q) ||
-        String(a.account_name).toLowerCase().includes(q)
-      );
-    });
-  }, [data, tbFilter, tbSearch]);
-
   const periodOptions = useMemo(() => {
-    const codes = new Set<string>();
+    const set = new Set<string>();
     for (const fp of data?.fiscal_periods || []) {
-      if (fp?.period_code) codes.add(fp.period_code);
+      if (fp.period_code) set.add(fp.period_code);
     }
-    for (const ms of data?.monthly_summary || []) {
-      if (ms?.period_code) codes.add(ms.period_code);
+    for (const inv of data?.invoices || []) {
+      if (inv.billing_period) set.add(inv.billing_period);
     }
-    return Array.from(codes).sort((a, b) => b.localeCompare(a));
+    for (const j of data?.journals || []) {
+      if (j.period_code) set.add(j.period_code);
+    }
+    return Array.from(set).sort().reverse();
   }, [data]);
 
   const filteredInvoices = useMemo(() => {
@@ -487,6 +551,8 @@ export default function FinanceAccountingSuitePage() {
   const filteredVendorBills = useMemo(() => {
     const q = apSearch.trim().toLowerCase();
     return (data?.vendor_bills || []).filter((b: any) => {
+      if (apFilter === "OPEN" && b.status === "PAID") return false;
+      if (apFilter === "PAID" && b.status !== "PAID") return false;
       if (!q) return true;
       return (
         String(b.bill_no).toLowerCase().includes(q) ||
@@ -494,12 +560,25 @@ export default function FinanceAccountingSuitePage() {
         String(b.vendor_code).toLowerCase().includes(q)
       );
     });
-  }, [data, apSearch]);
+  }, [data, apFilter, apSearch]);
 
   const filteredJournals = useMemo(() => {
     const q = glSearch.trim().toLowerCase();
     return (data?.journals || []).filter((j: any) => {
       if (glPeriod !== "ALL" && j.period_code !== glPeriod) return false;
+      if (glSource === "AR" && !["INVOICE", "PAYMENT"].includes(j.source_type)) return false;
+      if (glSource === "REVENUE" && j.source_type !== "REVENUE") return false;
+      if (glSource === "AP" && !["VENDOR_BILL", "VENDOR_PAYMENT"].includes(j.source_type)) return false;
+      if (glSource === "PAYROLL" && j.source_type !== "PAYROLL") return false;
+      if (glSource === "COMMISSION" && j.source_type !== "COMMISSION") return false;
+      if (
+        glSource === "OTHER" &&
+        ["INVOICE", "PAYMENT", "REVENUE", "VENDOR_BILL", "VENDOR_PAYMENT", "PAYROLL", "COMMISSION"].includes(
+          j.source_type
+        )
+      ) {
+        return false;
+      }
       if (!q) return true;
       return (
         String(j.journal_no).toLowerCase().includes(q) ||
@@ -508,17 +587,36 @@ export default function FinanceAccountingSuitePage() {
         String(j.description).toLowerCase().includes(q)
       );
     });
-  }, [data, glPeriod, glSearch]);
+  }, [data, glPeriod, glSearch, glSource]);
+
+  const allVisibleExpanded = useMemo(
+    () => filteredJournals.length > 0 && filteredJournals.every((j: any) => Boolean(expandedMap[j.journal_no])),
+    [expandedMap, filteredJournals]
+  );
+
+  function toggleExpandAll() {
+    if (!filteredJournals.length) return;
+    const nextVal = !allVisibleExpanded;
+    setExpandedMap((prev) => {
+      const next = { ...prev };
+      for (const j of filteredJournals) {
+        next[j.journal_no] = nextVal;
+      }
+      return next;
+    });
+  }
+
+  const rolePermissions = useMemo(() => {
+    const perms: string[] = [];
+    if (canManageAr) perms.push("AR");
+    if (canManageAp) perms.push("AP");
+    if (canApprovePoAndPayroll) perms.push("Approval");
+    if (canManagePeriods) perms.push("Tutup Buku");
+    if (["FINANCE_MANAGER", "DIRECTOR"].includes(role)) perms.push("Endpoints");
+    return perms.length > 0 ? perms : ["Read-only"];
+  }, [canApprovePoAndPayroll, canManageAp, canManageAr, canManagePeriods, role]);
 
   const monthlySummary = useMemo(() => data?.monthly_summary || [], [data]);
-  const maxMonthlyBar = useMemo(
-    () =>
-      Math.max(
-        1,
-        ...monthlySummary.flatMap((m: any) => [Number(m.revenue_idr || 0), Number(m.expense_idr || 0)])
-      ),
-    [monthlySummary]
-  );
 
   const navGroups = [
     {
@@ -560,18 +658,19 @@ export default function FinanceAccountingSuitePage() {
   }
 
   return (
-    <div className="min-h-screen flex bg-[#F3F5F9] text-[#0F172A]">
+    <div className="min-h-screen bg-[#F3F5F9] text-[#0F172A]">
+      <div className="app-shell min-h-screen flex">
       {/* Mobile Sidebar Backdrop */}
       {mobileOpen && (
         <div
-          className="fixed inset-0 z-30 bg-slate-950/40 backdrop-blur-[1px] lg:hidden"
+          className="no-print fixed inset-0 z-30 bg-slate-950/40 backdrop-blur-[1px] lg:hidden"
           onClick={() => setMobileOpen(false)}
         />
       )}
 
       {/* Clean White Enterprise Sidebar (HRM-grade precision with TelcoNusa crimson accent) */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 flex flex-col border-r border-[#E6E9F0] bg-white transition-all duration-200 lg:sticky lg:top-0 lg:h-screen ${
+        className={`no-print fixed inset-y-0 left-0 z-40 flex flex-col border-r border-[#E6E9F0] bg-white transition-all duration-200 lg:sticky lg:top-0 lg:h-screen ${
           collapsed ? "w-[76px]" : "w-[264px]"
         } ${mobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}
       >
@@ -672,15 +771,27 @@ export default function FinanceAccountingSuitePage() {
         {/* Sidebar Footer Profile */}
         <div className="border-t border-[#E6E9F0] p-3 space-y-2">
           {!collapsed && (
-            <div className="flex items-center gap-2.5 rounded-xl bg-[#F7F8FB] p-2.5">
-              <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#0F172A] font-display text-xs font-bold text-white">
-                {initialsOf(user?.name)}
-              </div>
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-xs font-bold text-slate-900">{user?.name || "Memuat..."}</div>
-                <div className="truncate text-[11px] text-[#8790A2]">
-                  {ROLE_LABELS[user?.role] || user?.role || "-"}
+            <div className="rounded-xl bg-[#F7F8FB] p-2.5 space-y-2">
+              <div className="flex items-center gap-2.5">
+                <div className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#0F172A] font-display text-xs font-bold text-white">
+                  {initialsOf(user?.name)}
                 </div>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-xs font-bold text-slate-900">{user?.name || "Memuat..."}</div>
+                  <div className="truncate text-[11px] text-[#8790A2]">
+                    {ROLE_LABELS[user?.role] || user?.role || "-"}
+                  </div>
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-1 pt-0.5">
+                {rolePermissions.map((perm) => (
+                  <span
+                    key={perm}
+                    className="inline-flex items-center rounded-md bg-white px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 ring-1 ring-slate-200/80"
+                  >
+                    {perm}
+                  </span>
+                ))}
               </div>
             </div>
           )}
@@ -702,13 +813,13 @@ export default function FinanceAccountingSuitePage() {
                 clearAuth();
                 router.push("/login");
               }}
-              title="Logout"
-              className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E6E9F0] bg-white text-xs font-semibold text-slate-500 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 cursor-pointer ${
+              title="Ganti Role / Logout"
+              className={`inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#E6E9F0] bg-white text-xs font-semibold text-slate-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-700 cursor-pointer ${
                 collapsed ? "h-9 w-9" : "px-3 py-2"
               }`}
             >
-              <IconLogout className="h-3.5 w-3.5" />
-              {!collapsed && <span>Logout</span>}
+              <IconSwitch className="h-3.5 w-3.5" />
+              {!collapsed && <span>Ganti Role</span>}
             </button>
           </div>
         </div>
@@ -717,7 +828,7 @@ export default function FinanceAccountingSuitePage() {
       {/* Main Content Area */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Sticky Top Header */}
-        <header className="sticky top-0 z-20 flex h-[72px] items-center justify-between gap-4 border-b border-[#E6E9F0] bg-white/95 px-4 backdrop-blur sm:px-7">
+        <header className="no-print sticky top-0 z-20 flex h-[72px] items-center justify-between gap-4 border-b border-[#E6E9F0] bg-white/95 px-4 backdrop-blur sm:px-7">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -766,7 +877,7 @@ export default function FinanceAccountingSuitePage() {
         <main className="mx-auto w-full max-w-[1520px] flex-1 space-y-6 p-4 sm:p-7">
           {/* Action-Required Alert Banner */}
           {(pendingPayroll.length > 0 || pendingPos.length > 0) && tab !== "ap" && (
-            <div className="animate-fade-in flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200/90 bg-amber-50/70 px-5 py-3.5">
+            <div className="no-print animate-fade-in flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-200/90 bg-amber-50/70 px-5 py-3.5">
               <div className="flex items-center gap-3 text-xs text-amber-900">
                 <span className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-700">
                   <IconAlert />
@@ -901,281 +1012,88 @@ export default function FinanceAccountingSuitePage() {
           {/* TAB: OVERVIEW */}
           {tab === "overview" && (
             <div className="animate-fade-in grid grid-cols-1 gap-6 xl:grid-cols-12">
-              {/* Multi-Month Performance Trend & Breakdown */}
-              {monthlySummary.length > 0 && (
-                <div className="rounded-2xl border border-[#E6E9F0] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] xl:col-span-12 overflow-hidden">
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6E9F0] px-5 py-4">
+              <MonthlyPerformanceCard
+                items={monthlySummary}
+                formatPeriodLabel={formatPeriodLabel}
+                onSelectPeriod={(p) => {
+                  setGlPeriod(p);
+                  setTab("gl");
+                }}
+              />
+
+              {/* Left Stack: Income Statement + Expense Donut */}
+              <div className="space-y-6 xl:col-span-4 h-fit">
+                <div className="rounded-2xl border border-[#E6E9F0] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] space-y-5">
+                  <div className="flex items-center justify-between">
                     <div>
-                      <h2 className="font-display text-sm font-bold text-slate-900">
-                        Performa Bulanan (Monthly Summary)
-                      </h2>
-                      <p className="text-xs text-[#8790A2]">
-                        Perbandingan Revenue vs Expense tiap bulan · klik baris untuk buka jurnal periode tersebut
-                      </p>
+                      <h2 className="font-display text-sm font-bold text-slate-900">Laba Rugi (Income Statement)</h2>
+                      <p className="text-xs text-[#8790A2]">Tahun berjalan 2026</p>
                     </div>
-                    <div className="flex items-center gap-4 text-[11px] font-semibold text-[#5B6476]">
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className="h-2.5 w-2.5 rounded-sm bg-emerald-500" /> Revenue
-                      </span>
-                      <span className="inline-flex items-center gap-1.5">
-                        <span className="h-2.5 w-2.5 rounded-sm bg-[#E11D2E]" /> Expense &amp; HPP
-                      </span>
+                    <StatusPill status="POSTED" customLabel="Auto" />
+                  </div>
+
+                  {/* Visual Ratio Bar */}
+                  <div className="space-y-2 rounded-xl bg-[#F7F8FB] p-4">
+                    <div className="flex items-center justify-between text-xs font-semibold">
+                      <span className="text-[#5B6476]">Revenue vs Expense</span>
+                      <span className="font-mono-num text-slate-900">Margin {profitMargin}%</span>
                     </div>
-                  </div>
-
-                  {/* Visual Paired Bars */}
-                  <div className="grid grid-cols-2 gap-3 border-b border-[#E6E9F0] bg-[#F7F8FB]/70 px-5 py-4 sm:grid-cols-5">
-                    {monthlySummary.map((m: any) => {
-                      const revPct = m.revenue_idr > 0 ? Math.max(8, Math.round((m.revenue_idr / maxMonthlyBar) * 100)) : 0;
-                      const expPct = m.expense_idr > 0 ? Math.max(8, Math.round((m.expense_idr / maxMonthlyBar) * 100)) : 0;
-                      return (
-                        <button
-                          key={m.period_code}
-                          type="button"
-                          onClick={() => {
-                            setGlPeriod(m.period_code);
-                            setTab("gl");
-                          }}
-                          className="rounded-xl border border-[#E6E9F0] bg-white p-3 text-left transition hover:border-slate-300 cursor-pointer"
-                        >
-                          <div className="flex items-center justify-between gap-1 text-[11px]">
-                            <span className="font-mono-num font-bold text-slate-900">
-                              {formatPeriodLabel(m.period_code)}
-                            </span>
-                            <span className="font-mono-num text-[10px] text-[#8790A2]">{m.journal_count} JE</span>
-                          </div>
-                          <div className="mt-3 flex h-20 items-end gap-2 px-1">
-                            <div className="flex h-full flex-1 flex-col justify-end">
-                              <div
-                                className="w-full rounded-t-md bg-emerald-500 transition-all"
-                                style={{ height: `${revPct}%` }}
-                                title={`Revenue: ${formatIDR(m.revenue_idr)}`}
-                              />
-                            </div>
-                            <div className="flex h-full flex-1 flex-col justify-end">
-                              <div
-                                className="w-full rounded-t-md bg-[#E11D2E] transition-all"
-                                style={{ height: `${expPct}%` }}
-                                title={`Expense: ${formatIDR(m.expense_idr)}`}
-                              />
-                            </div>
-                          </div>
-                          <div className="mt-2.5 flex items-center justify-between text-[11px]">
-                            <span className="text-[#8790A2]">Net</span>
-                            <span
-                              className={`font-mono-num font-bold ${
-                                m.net_profit_idr >= 0 ? "text-emerald-700" : "text-rose-600"
-                              }`}
-                            >
-                              {formatIDR(m.net_profit_idr)}
-                            </span>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  {/* Detailed Monthly Breakdown Table */}
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
-                      <thead className="bg-[#F7F8FB] text-[#5B6476]">
-                        <tr className="border-b border-[#E6E9F0]">
-                          <th className="px-4 py-2.5 text-left font-semibold">Periode</th>
-                          <th className="px-4 py-2.5 text-left font-semibold">Status</th>
-                          <th className="px-4 py-2.5 text-right font-semibold">Invoice</th>
-                          <th className="px-4 py-2.5 text-right font-semibold">Revenue</th>
-                          <th className="px-4 py-2.5 text-right font-semibold">Expense &amp; HPP</th>
-                          <th className="px-4 py-2.5 text-right font-semibold">Laba Bersih</th>
-                          <th className="px-4 py-2.5 text-right font-semibold">Jurnal</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#E6E9F0]">
-                        {monthlySummary.map((m: any) => (
-                          <tr
-                            key={m.period_code}
-                            onClick={() => {
-                              setGlPeriod(m.period_code);
-                              setTab("gl");
-                            }}
-                            className="transition hover:bg-[#F7F8FB] cursor-pointer"
-                          >
-                            <td className="px-4 py-2.5 font-mono-num font-bold text-slate-900">
-                              {formatPeriodLabel(m.period_code)}
-                              <span className="ml-1.5 text-[11px] font-normal text-[#8790A2]">({m.period_code})</span>
-                            </td>
-                            <td className="px-4 py-2.5">
-                              <StatusPill status={m.status} />
-                            </td>
-                            <td className="px-4 py-2.5 text-right font-mono-num text-slate-700">{m.invoice_count}</td>
-                            <td className="px-4 py-2.5 text-right font-mono-num font-semibold text-emerald-700">
-                              {formatIDR(m.revenue_idr)}
-                            </td>
-                            <td className="px-4 py-2.5 text-right font-mono-num font-semibold text-rose-600">
-                              {formatIDR(m.expense_idr)}
-                            </td>
-                            <td
-                              className={`px-4 py-2.5 text-right font-mono-num font-bold ${
-                                m.net_profit_idr >= 0 ? "text-slate-900" : "text-rose-600"
-                              }`}
-                            >
-                              {formatIDR(m.net_profit_idr)}
-                            </td>
-                            <td className="px-4 py-2.5 text-right font-mono-num text-slate-600">{m.journal_count}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-              )}
-
-              {/* Income Statement Summary */}
-              <div className="rounded-2xl border border-[#E6E9F0] bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] xl:col-span-4 h-fit space-y-5">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h2 className="font-display text-sm font-bold text-slate-900">Laba Rugi (Income Statement)</h2>
-                    <p className="text-xs text-[#8790A2]">Tahun berjalan 2026</p>
-                  </div>
-                  <StatusPill status="POSTED" customLabel="Auto" />
-                </div>
-
-                {/* Visual Ratio Bar */}
-                <div className="space-y-2 rounded-xl bg-[#F7F8FB] p-4">
-                  <div className="flex items-center justify-between text-xs font-semibold">
-                    <span className="text-[#5B6476]">Revenue vs Expense</span>
-                    <span className="font-mono-num text-slate-900">Margin {profitMargin}%</span>
-                  </div>
-                  <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-200/80">
-                    <div
-                      className="bg-emerald-500 transition-all"
-                      style={{ width: `${Math.max(0, Math.min(100, 100 - expenseRatio))}%` }}
-                    />
-                    <div
-                      className="bg-[#E11D2E] transition-all"
-                      style={{ width: `${expenseRatio}%` }}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between text-[11px] text-[#8790A2]">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                      Laba ({Math.max(0, 100 - expenseRatio)}%)
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2 w-2 rounded-full bg-[#E11D2E]" />
-                      Beban ({expenseRatio}%)
-                    </span>
-                  </div>
-                </div>
-
-                <div className="space-y-3 text-xs">
-                  <div className="flex items-center justify-between py-1">
-                    <span className="text-[#5B6476]">Total Pendapatan</span>
-                    <span className="font-mono-num font-bold text-emerald-700">{data ? formatIDR(revenue) : "—"}</span>
-                  </div>
-                  <div className="flex items-center justify-between border-t border-[#E6E9F0] pt-3">
-                    <span className="text-[#5B6476]">Total Beban &amp; HPP</span>
-                    <span className="font-mono-num font-bold text-rose-600">-{data ? formatIDR(expense) : "—"}</span>
-                  </div>
-                  <div className="flex items-center justify-between border-t border-slate-200 pt-3.5 text-sm font-extrabold">
-                    <span className="text-slate-900">Laba Bersih</span>
-                    <span className="font-mono-num text-[#E11D2E]">{data ? formatIDR(netProfit) : "—"}</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Full Trial Balance */}
-              <div className="rounded-2xl border border-[#E6E9F0] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] xl:col-span-8 overflow-hidden">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6E9F0] px-5 py-4">
-                  <div>
-                    <h2 className="font-display text-sm font-bold text-slate-900">Trial Balance</h2>
-                    {data?.trial_balance && (
-                      <p className="mt-0.5 font-mono-num text-xs text-emerald-700 font-semibold">
-                        Total Debit = Kredit = {formatIDR(data.trial_balance.total_debit)}
-                      </p>
-                    )}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <div className="relative">
-                      <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                      <input
-                        value={tbSearch}
-                        onChange={(e) => setTbSearch(e.target.value)}
-                        placeholder="Cari kode atau nama akun..."
-                        className="h-9 w-48 rounded-xl border border-[#E6E9F0] bg-[#F7F8FB] pl-8 pr-3 text-xs outline-none transition focus:border-[#E11D2E] focus:bg-white"
+                    <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-200/80">
+                      <div
+                        className="bg-emerald-500 transition-all"
+                        style={{ width: `${Math.max(0, Math.min(100, 100 - expenseRatio))}%` }}
+                      />
+                      <div
+                        className="bg-[#E11D2E] transition-all"
+                        style={{ width: `${expenseRatio}%` }}
                       />
                     </div>
-                    <select
-                      value={tbFilter}
-                      onChange={(e) => setTbFilter(e.target.value)}
-                      className="h-9 rounded-xl border border-[#E6E9F0] bg-white px-3 text-xs font-semibold text-slate-700 outline-none focus:border-[#E11D2E]"
-                    >
-                      <option value="ALL">Semua Tipe</option>
-                      <option value="ASSET">Asset</option>
-                      <option value="CONTRA_ASSET">Contra Asset</option>
-                      <option value="LIABILITY">Liability</option>
-                      <option value="EQUITY">Equity</option>
-                      <option value="REVENUE">Revenue</option>
-                      <option value="COGS">COGS</option>
-                      <option value="EXPENSE">Expense</option>
-                    </select>
-                    <button
-                      type="button"
-                      onClick={exportTrialBalanceCsv}
-                      className="h-9 rounded-xl border border-[#E6E9F0] bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-[#F7F8FB] cursor-pointer"
-                    >
-                      Export CSV
-                    </button>
+                    <div className="flex items-center justify-between text-[11px] text-[#8790A2]">
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                        Laba ({Math.max(0, 100 - expenseRatio)}%)
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <span className="h-2 w-2 rounded-full bg-[#E11D2E]" />
+                        Beban ({expenseRatio}%)
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3 text-xs">
+                    <div className="flex items-center justify-between py-1">
+                      <span className="text-[#5B6476]">Total Pendapatan</span>
+                      <span className="font-mono-num font-bold text-emerald-700">{data ? formatIDR(revenue) : "—"}</span>
+                    </div>
+                    <div className="flex items-center justify-between border-t border-[#E6E9F0] pt-3">
+                      <span className="text-[#5B6476]">Total Beban &amp; HPP</span>
+                      <span className="font-mono-num font-bold text-rose-600">-{data ? formatIDR(expense) : "—"}</span>
+                    </div>
+                    <div className="flex items-center justify-between border-t border-slate-200 pt-3.5 text-sm font-extrabold">
+                      <span className="text-slate-900">Laba Bersih</span>
+                      <span className="font-mono-num text-[#E11D2E]">{data ? formatIDR(netProfit) : "—"}</span>
+                    </div>
                   </div>
                 </div>
 
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs">
-                    <thead className="bg-[#F7F8FB] text-[#5B6476]">
-                      <tr className="border-b border-[#E6E9F0]">
-                        <th className="px-4 py-3 text-left font-semibold">Kode</th>
-                        <th className="px-4 py-3 text-left font-semibold">Nama Akun</th>
-                        <th className="px-4 py-3 text-left font-semibold">Tipe</th>
-                        <th className="px-4 py-3 text-right font-semibold">Debit</th>
-                        <th className="px-4 py-3 text-right font-semibold">Kredit</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-[#E6E9F0]">
-                      {filteredTrialBalance.map((a: any) => (
-                        <tr key={a.account_code} className="transition hover:bg-[#F7F8FB]">
-                          <td className="px-4 py-3 font-mono-num font-bold text-slate-900">{a.account_code}</td>
-                          <td className="px-4 py-3 font-medium text-slate-800">{a.account_name}</td>
-                          <td className="px-4 py-3">
-                            <StatusPill status={a.account_type} />
-                          </td>
-                          <td className="px-4 py-3 text-right font-mono-num text-slate-800">
-                            {a.debit ? formatIDR(a.debit) : <span className="text-slate-300">—</span>}
-                          </td>
-                          <td className="px-4 py-3 text-right font-mono-num text-slate-800">
-                            {a.credit ? formatIDR(a.credit) : <span className="text-slate-300">—</span>}
-                          </td>
-                        </tr>
-                      ))}
-                      {filteredTrialBalance.length === 0 && (
-                        <tr>
-                          <td colSpan={5} className="px-4 py-8 text-center text-[#8790A2]">
-                            Tidak ada akun yang cocok.
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                    {data?.trial_balance && (
-                      <tfoot className="bg-[#0F172A] font-mono-num font-bold text-white">
-                        <tr>
-                          <td colSpan={3} className="px-4 py-3.5 text-right text-[11px] uppercase tracking-wider text-slate-300">
-                            Total Trial Balance
-                          </td>
-                          <td className="px-4 py-3.5 text-right">{formatIDR(data.trial_balance.total_debit)}</td>
-                          <td className="px-4 py-3.5 text-right">{formatIDR(data.trial_balance.total_credit)}</td>
-                        </tr>
-                      </tfoot>
-                    )}
-                  </table>
-                </div>
+                <ExpenseCompositionCard accounts={data?.trial_balance?.accounts || []} />
+              </div>
+
+              {/* Right Column: SAK Financial Statements (TB, Balance Sheet, Detailed P&L) */}
+              <div className="xl:col-span-8">
+                <FinancialStatements
+                  accounts={data?.trial_balance?.accounts || []}
+                  totalDebit={data?.trial_balance?.total_debit ?? 0}
+                  totalCredit={data?.trial_balance?.total_credit ?? 0}
+                  revenue={revenue}
+                  expense={expense}
+                  netProfit={netProfit}
+                  tbSearch={tbSearch}
+                  setTbSearch={setTbSearch}
+                  tbFilter={tbFilter}
+                  setTbFilter={setTbFilter}
+                  onExportCsv={exportTrialBalanceCsv}
+                />
               </div>
             </div>
           )}
@@ -1183,6 +1101,25 @@ export default function FinanceAccountingSuitePage() {
           {/* TAB: AR */}
           {tab === "ar" && (
             <div className="animate-fade-in space-y-6">
+              {!canManageAr && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-xs text-[#5B6476]">
+                  <span className="inline-flex items-center gap-2">
+                    <IconShield className="text-slate-500" />
+                    Mode <strong className="text-slate-800">Read-Only AR</strong> ({ROLE_LABELS[role] || role}). Aksi Kirim Invoice &amp; Konfirmasi Bayar khusus Staf AR / Manajer Keuangan.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearAuth();
+                      router.push("/login");
+                    }}
+                    className="rounded-xl border border-[#E6E9F0] bg-[#F7F8FB] px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  >
+                    Ganti Role
+                  </button>
+                </div>
+              )}
+
               {/* Aging Buckets */}
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
                 {(data?.aging_buckets || []).map((ag: any) => {
@@ -1258,6 +1195,14 @@ export default function FinanceAccountingSuitePage() {
                         </button>
                       ))}
                     </div>
+                    <button
+                      type="button"
+                      onClick={exportInvoicesCsv}
+                      className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E6E9F0] bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-[#F7F8FB] cursor-pointer"
+                    >
+                      <IconDownload className="h-3.5 w-3.5" />
+                      Export CSV
+                    </button>
                   </div>
                 </div>
 
@@ -1282,14 +1227,32 @@ export default function FinanceAccountingSuitePage() {
                         return (
                           <tr key={inv.invoice_no} className="transition hover:bg-[#F7F8FB]">
                             <td className="px-4 py-3 font-mono-num font-bold text-slate-900">
-                              {inv.invoice_no}
+                              <button
+                                type="button"
+                                onClick={() => setDetailInvoice(inv)}
+                                className="text-left hover:text-[#E11D2E] hover:underline cursor-pointer"
+                              >
+                                {inv.invoice_no}
+                              </button>
                               <div className="text-[10px] font-normal text-[#8790A2]">
                                 {formatPeriodLabel(inv.billing_period)}
                               </div>
                             </td>
                             <td className="px-4 py-3 font-mono-num text-slate-600">{inv.order_no}</td>
                             <td className="px-4 py-3 font-medium text-slate-800">{inv.customer_name}</td>
-                            <td className="px-4 py-3 font-mono-num text-slate-600">{inv.virtual_account}</td>
+                            <td className="px-4 py-3 font-mono-num text-slate-600">
+                              <div className="inline-flex items-center gap-1.5">
+                                <span>{inv.virtual_account}</span>
+                                <button
+                                  type="button"
+                                  onClick={() => copyVa(inv.virtual_account)}
+                                  title="Copy nomor VA"
+                                  className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-800 cursor-pointer"
+                                >
+                                  <IconCopy />
+                                </button>
+                              </div>
+                            </td>
                             <td className="px-4 py-3 text-right font-mono-num font-bold text-slate-900">
                               {formatIDR(inv.total)}
                               <div className="text-[10px] font-normal text-[#8790A2]">
@@ -1306,31 +1269,41 @@ export default function FinanceAccountingSuitePage() {
                               <StatusPill status={inv.status} />
                             </td>
                             <td className="px-4 py-3 text-right">
-                              {inv.status === "PAID" ? (
-                                <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
-                                  <IconCheck className="h-3.5 w-3.5" /> Verified
-                                </span>
-                              ) : !canManageAr ? (
-                                <span className="text-[11px] text-[#8790A2]">Khusus Staf AR / Manajer</span>
-                              ) : inv.status === "DRAFT" ? (
+                              <div className="inline-flex items-center justify-end gap-1.5">
                                 <button
                                   type="button"
-                                  disabled={busyKey === `send-${inv.invoice_no}`}
-                                  onClick={() => sendInvoice(inv.invoice_no)}
-                                  className="rounded-xl bg-[#0F172A] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                                  onClick={() => setDetailInvoice(inv)}
+                                  title="Lihat & Print Invoice"
+                                  className="grid h-8 w-8 place-items-center rounded-xl border border-[#E6E9F0] bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 cursor-pointer"
                                 >
-                                  {busyKey === `send-${inv.invoice_no}` ? "Mengirim..." : "Kirim Invoice"}
+                                  <IconEye className="h-3.5 w-3.5" />
                                 </button>
-                              ) : (
-                                <button
-                                  type="button"
-                                  disabled={busyKey === `inv-${inv.invoice_no}`}
-                                  onClick={() => setConfirmingInvoice(inv)}
-                                  className="rounded-xl bg-[#E11D2E] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#BE123C] disabled:opacity-50 cursor-pointer"
-                                >
-                                  Konfirmasi Bayar
-                                </button>
-                              )}
+                                {inv.status === "PAID" ? (
+                                  <span className="inline-flex items-center gap-1 px-1.5 text-emerald-700 font-semibold">
+                                    <IconCheck className="h-3.5 w-3.5" /> Verified
+                                  </span>
+                                ) : !canManageAr ? (
+                                  <span className="text-[11px] text-[#8790A2]">Read-only</span>
+                                ) : inv.status === "DRAFT" ? (
+                                  <button
+                                    type="button"
+                                    disabled={busyKey === `send-${inv.invoice_no}`}
+                                    onClick={() => sendInvoice(inv.invoice_no)}
+                                    className="rounded-xl bg-[#0F172A] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-50 cursor-pointer"
+                                  >
+                                    {busyKey === `send-${inv.invoice_no}` ? "Mengirim..." : "Kirim Invoice"}
+                                  </button>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    disabled={busyKey === `inv-${inv.invoice_no}`}
+                                    onClick={() => setConfirmingInvoice(inv)}
+                                    className="rounded-xl bg-[#E11D2E] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#BE123C] disabled:opacity-50 cursor-pointer"
+                                  >
+                                    Konfirmasi Bayar
+                                  </button>
+                                )}
+                              </div>
                             </td>
                           </tr>
                         );
@@ -1352,6 +1325,33 @@ export default function FinanceAccountingSuitePage() {
           {/* TAB: AP, PAYROLL & PO */}
           {tab === "ap" && (
             <div className="animate-fade-in space-y-6">
+              {(!canManageAp || !canApprovePoAndPayroll) && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-xs text-[#5B6476]">
+                  <span className="inline-flex items-center gap-2">
+                    <IconShield className="text-slate-500" />
+                    {!canManageAp ? (
+                      <>
+                        Mode <strong className="text-slate-800">Read-Only AP</strong> ({ROLE_LABELS[role] || role}). Pembayaran Vendor Bill khusus Staf AP / Manajer, dan Approval PO &amp; Payroll khusus Manajer Keuangan.
+                      </>
+                    ) : (
+                      <>
+                        Akses <strong className="text-slate-800">Staf AP</strong> ({ROLE_LABELS[role] || role}). Anda dapat memproses pembayaran Vendor Bill; Approval Payroll &amp; PO khusus Manajer Keuangan.
+                      </>
+                    )}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      clearAuth();
+                      router.push("/login");
+                    }}
+                    className="rounded-xl border border-[#E6E9F0] bg-[#F7F8FB] px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-100 cursor-pointer"
+                  >
+                    Ganti Role
+                  </button>
+                </div>
+              )}
+
               {/* Payroll from HRM */}
               <div className="rounded-2xl border border-[#E6E9F0] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] overflow-hidden">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6E9F0] px-5 py-4">
@@ -1506,14 +1506,34 @@ export default function FinanceAccountingSuitePage() {
                     </h2>
                     <p className="text-xs text-[#8790A2]">Tagihan bisa dibayar setelah Goods Receipt diterima SCM (3-Way Match).</p>
                   </div>
-                  <div className="relative">
-                    <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                    <input
-                      value={apSearch}
-                      onChange={(e) => setApSearch(e.target.value)}
-                      placeholder="Cari bill, PO, atau vendor..."
-                      className="h-9 w-52 rounded-xl border border-[#E6E9F0] bg-[#F7F8FB] pl-8 pr-3 text-xs outline-none transition focus:border-[#E11D2E] focus:bg-white"
-                    />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="relative">
+                      <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                      <input
+                        value={apSearch}
+                        onChange={(e) => setApSearch(e.target.value)}
+                        placeholder="Cari bill, PO, atau vendor..."
+                        className="h-9 w-52 rounded-xl border border-[#E6E9F0] bg-[#F7F8FB] pl-8 pr-3 text-xs outline-none transition focus:border-[#E11D2E] focus:bg-white"
+                      />
+                    </div>
+                    <div className="inline-flex rounded-xl border border-[#E6E9F0] bg-[#F7F8FB] p-0.5 text-xs font-semibold">
+                      {[
+                        { id: "ALL", label: "Semua" },
+                        { id: "OPEN", label: "Open" },
+                        { id: "PAID", label: "Paid" },
+                      ].map((f) => (
+                        <button
+                          key={f.id}
+                          type="button"
+                          onClick={() => setApFilter(f.id)}
+                          className={`rounded-lg px-3 py-1.5 transition cursor-pointer ${
+                            apFilter === f.id ? "bg-white text-slate-900 shadow-xs" : "text-[#5B6476] hover:text-slate-900"
+                          }`}
+                        >
+                          {f.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
                 <div className="overflow-x-auto">
@@ -1541,7 +1561,47 @@ export default function FinanceAccountingSuitePage() {
                           <td className="px-4 py-3 text-right font-mono-num text-slate-600">{formatIDR(b.tax_amount)}</td>
                           <td className="px-4 py-3 text-right font-mono-num font-bold text-slate-900">{formatIDR(b.total)}</td>
                           <td className="px-4 py-3">
-                            <StatusPill status={b.match_status} />
+                            {(() => {
+                              const matchUpper = String(b.match_status || "").toUpperCase();
+                              const isMatched = matchUpper === "MATCHED";
+                              const isMismatch = matchUpper === "MISMATCH";
+                              const isPaid = String(b.status || "").toUpperCase() === "PAID";
+                              const steps = [
+                                { key: "PO", done: true, warn: false },
+                                { key: "GR", done: isMatched, warn: isMismatch },
+                                { key: "Paid", done: isPaid, warn: false },
+                              ];
+                              return (
+                                <div
+                                  className="inline-flex items-center gap-1 whitespace-nowrap"
+                                  title={`3-Way Match: ${b.match_status || "PENDING"}`}
+                                >
+                                  {steps.map((st, idx) => (
+                                    <div key={st.key} className="inline-flex items-center gap-1">
+                                      <span
+                                        className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                                          st.warn
+                                            ? "border-rose-200 bg-rose-50 text-rose-700"
+                                            : st.done
+                                            ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                                            : "border-slate-200 bg-slate-50 text-slate-400"
+                                        }`}
+                                      >
+                                        <span
+                                          className={`h-1.5 w-1.5 rounded-full ${
+                                            st.warn ? "bg-rose-500" : st.done ? "bg-emerald-500" : "bg-slate-300"
+                                          }`}
+                                        />
+                                        {st.key}
+                                      </span>
+                                      {idx < steps.length - 1 && (
+                                        <span className={`h-[1.5px] w-2 ${st.done ? "bg-emerald-300" : "bg-slate-200"}`} />
+                                      )}
+                                    </div>
+                                  ))}
+                                </div>
+                              );
+                            })()}
                           </td>
                           <td className="px-4 py-3">
                             <StatusPill status={b.status} />
@@ -1584,46 +1644,90 @@ export default function FinanceAccountingSuitePage() {
           {tab === "gl" && (
             <div className="animate-fade-in grid grid-cols-1 gap-6 xl:grid-cols-12">
               <div className="rounded-2xl border border-[#E6E9F0] bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] xl:col-span-8 overflow-hidden">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6E9F0] px-5 py-4">
-                  <div>
-                    <h2 className="font-display text-sm font-bold text-slate-900">General Ledger (Jurnal Otomatis)</h2>
-                    <p className="text-xs text-[#8790A2]">Klik baris jurnal untuk lihat detail Debit &amp; Kredit.</p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <select
-                      value={glPeriod}
-                      onChange={(e) => setGlPeriod(e.target.value)}
-                      className="h-9 rounded-xl border border-[#E6E9F0] bg-white px-3 text-xs font-semibold text-slate-700 outline-none focus:border-[#E11D2E]"
-                    >
-                      <option value="ALL">Semua Periode</option>
-                      {periodOptions.map((p) => (
-                        <option key={p} value={p}>
-                          {formatPeriodLabel(p)}
-                        </option>
-                      ))}
-                    </select>
-                    <div className="relative">
-                      <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                      <input
-                        value={glSearch}
-                        onChange={(e) => setGlSearch(e.target.value)}
-                        placeholder="Cari journal no., rule, atau keterangan..."
-                        className="h-9 w-56 rounded-xl border border-[#E6E9F0] bg-[#F7F8FB] pl-8 pr-3 text-xs outline-none transition focus:border-[#E11D2E] focus:bg-white"
-                      />
+                <div className="border-b border-[#E6E9F0]">
+                  <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                    <div>
+                      <h2 className="font-display text-sm font-bold text-slate-900">General Ledger (Jurnal Otomatis)</h2>
+                      <p className="text-xs text-[#8790A2]">Klik baris jurnal untuk lihat detail Debit &amp; Kredit.</p>
                     </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        value={glPeriod}
+                        onChange={(e) => setGlPeriod(e.target.value)}
+                        className="h-9 rounded-xl border border-[#E6E9F0] bg-white px-3 text-xs font-semibold text-slate-700 outline-none focus:border-[#E11D2E]"
+                      >
+                        <option value="ALL">Semua Periode</option>
+                        {periodOptions.map((p) => (
+                          <option key={p} value={p}>
+                            {formatPeriodLabel(p)}
+                          </option>
+                        ))}
+                      </select>
+                      <div className="relative">
+                        <IconSearch className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                        <input
+                          value={glSearch}
+                          onChange={(e) => setGlSearch(e.target.value)}
+                          placeholder="Cari journal no., rule, atau keterangan..."
+                          className="h-9 w-52 rounded-xl border border-[#E6E9F0] bg-[#F7F8FB] pl-8 pr-3 text-xs outline-none transition focus:border-[#E11D2E] focus:bg-white"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={toggleExpandAll}
+                        className="h-9 rounded-xl border border-[#E6E9F0] bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-[#F7F8FB] cursor-pointer"
+                      >
+                        {allVisibleExpanded ? "Collapse All" : "Expand All"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={exportJournalsCsv}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-[#E6E9F0] bg-white px-3 text-xs font-semibold text-slate-700 transition hover:bg-[#F7F8FB] cursor-pointer"
+                      >
+                        <IconDownload className="h-3.5 w-3.5" />
+                        Export CSV
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 border-t border-[#E6E9F0] bg-[#F7F8FB]/60 px-5 py-2.5">
+                    {[
+                      { id: "ALL", label: "Semua" },
+                      { id: "AR", label: "AR" },
+                      { id: "REVENUE", label: "Revenue" },
+                      { id: "AP", label: "AP" },
+                      { id: "PAYROLL", label: "Payroll" },
+                      { id: "COMMISSION", label: "Komisi" },
+                      { id: "OTHER", label: "Aset & Pajak" },
+                    ].map((chip) => (
+                      <button
+                        key={chip.id}
+                        type="button"
+                        onClick={() => setGlSource(chip.id)}
+                        className={`rounded-full px-3 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                          glSource === chip.id
+                            ? "bg-slate-900 text-white shadow-xs"
+                            : "border border-[#E6E9F0] bg-white text-[#5B6476] hover:text-slate-900"
+                        }`}
+                      >
+                        {chip.label}
+                      </button>
+                    ))}
+                    <span className="ml-auto text-[11px] font-medium text-[#8790A2]">
+                      {filteredJournals.length} jurnal
+                    </span>
                   </div>
                 </div>
 
                 <div className="divide-y divide-[#E6E9F0]">
                   {filteredJournals.map((j: any) => {
-                    const isOpen = expandedJe === j.journal_no;
+                    const isOpen = Boolean(expandedMap[j.journal_no]);
                     const totD = (j.lines || []).reduce((s: number, l: any) => s + (l.debit || 0), 0);
                     const totC = (j.lines || []).reduce((s: number, l: any) => s + (l.credit || 0), 0);
                     return (
                       <div key={j.journal_no} className="p-4 transition hover:bg-[#F7F8FB]/60">
                         <button
                           type="button"
-                          onClick={() => setExpandedJe(isOpen ? null : j.journal_no)}
+                          onClick={() => setExpandedMap((prev) => ({ ...prev, [j.journal_no]: !isOpen }))}
                           className="flex w-full items-center justify-between gap-3 text-left cursor-pointer"
                         >
                           <div className="min-w-0">
@@ -1926,7 +2030,21 @@ export default function FinanceAccountingSuitePage() {
             </div>
           )}
         </main>
+        </div>
       </div>
+
+      {/* Invoice Preview Modal (Printable) */}
+      {detailInvoice && (
+        <InvoiceDetailModal
+          invoice={detailInvoice}
+          canManageAr={canManageAr}
+          busyKey={busyKey}
+          onClose={() => setDetailInvoice(null)}
+          onCopyVa={copyVa}
+          onSendInvoice={sendInvoice}
+          onConfirmPayment={(inv) => setConfirmingInvoice(inv)}
+        />
+      )}
 
       {/* Confirm AR Payment Modal */}
       {confirmingInvoice && (
@@ -1949,10 +2067,12 @@ export default function FinanceAccountingSuitePage() {
       )}
 
       {/* Floating Toasts */}
-      <ToastStack
-        items={toasts}
-        onDismiss={(id) => setToasts((prev) => prev.filter((item) => item.id !== id))}
-      />
+      <div className="no-print">
+        <ToastStack
+          items={toasts}
+          onDismiss={(id) => setToasts((prev) => prev.filter((item) => item.id !== id))}
+        />
+      </div>
     </div>
   );
 }

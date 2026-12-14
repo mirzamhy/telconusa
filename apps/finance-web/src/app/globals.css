@@ -54,3 +54,38 @@ h4,
 .animate-fade-in {
   animation: fadeIn 0.25s cubic-bezier(0.23, 1, 0.32, 1) both;
 }
+
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  body.print-invoice .app-shell {
+    display: none !important;
+  }
+
+  body.print-invoice .invoice-print-backdrop {
+    position: static !important;
+    inset: auto !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    display: block !important;
+  }
+
+  body.print-invoice .invoice-print-sheet {
+    max-width: 100% !important;
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+  }
+}
